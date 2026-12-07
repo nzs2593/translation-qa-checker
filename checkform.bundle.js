@@ -2122,6 +2122,18 @@
       return null;
     }
   }
+  function getGlossaryRows3() {
+    const sharedRows = Array.isArray(sharedGlossary3.customRows) ? sharedGlossary3.customRows : [];
+    return [...GLOSSARY_DEFAULTS, ...sharedRows, ...customRows3].map((row) => {
+      const terms = { ...row.terms, ...sharedGlossary3.overrides?.[row.id] ?? {}, ...overrides3[row.id] ?? {} };
+      const suggestedRoots = Object.fromEntries(Object.entries(terms).map(([language, term]) => [language, term === row.terms[language] && CURATED_GLOSSARY_ROOTS[row.id]?.[language] ? CURATED_GLOSSARY_ROOTS[row.id][language] : deriveGlossaryRoot(term, language)]));
+      return {
+        ...row,
+        terms,
+        roots: { ...suggestedRoots, ...row.roots, ...sharedGlossary3.rootOverrides?.[row.id] ?? {}, ...rootOverrides3[row.id] ?? {} }
+      };
+    });
+  }
   function setSharedGlossary(data, storage = null) {
     if (!data || data.schema !== "checkform-shared-glossary-v1" || !Number.isInteger(data.version) || !data.overrides || typeof data.overrides !== "object" || Array.isArray(data.overrides) || !data.rootOverrides || typeof data.rootOverrides !== "object" || Array.isArray(data.rootOverrides) || !Array.isArray(data.customRows)) return false;
     sharedGlossary3 = { overrides: data.overrides, rootOverrides: data.rootOverrides, customRows: data.customRows };
@@ -2152,6 +2164,150 @@
     425: { "es-AR": ["liquidarse"] },
     445: { "es-AR": ["importe"] }
   });
+
+  // src/glossary-xlsx.js
+  var encoder = new TextEncoder();
+  var decoder = new TextDecoder();
+  var columns = ["row_id", "source", "translation", "root", "action"];
+  var XMLNS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  function escapeXml(value) {
+    return String(value ?? "").replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/"/gu, "&quot;").replace(/'/gu, "&apos;");
+  }
+  function crc32(bytes) {
+    let crc = -1;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = crc >>> 1 ^ (crc & 1 ? 3988292384 : 0);
+    }
+    return (crc ^ -1) >>> 0;
+  }
+  function zipFiles(files) {
+    const locals = [];
+    const centers = [];
+    let offset = 0;
+    for (const [name, xml] of Object.entries(files)) {
+      const filename = encoder.encode(name);
+      const data = encoder.encode(xml);
+      const checksum = crc32(data);
+      const local = new Uint8Array(30 + filename.length + data.length);
+      const l = new DataView(local.buffer);
+      l.setUint32(0, 67324752, true);
+      l.setUint16(4, 20, true);
+      l.setUint32(14, checksum, true);
+      l.setUint32(18, data.length, true);
+      l.setUint32(22, data.length, true);
+      l.setUint16(26, filename.length, true);
+      local.set(filename, 30);
+      local.set(data, 30 + filename.length);
+      const center = new Uint8Array(46 + filename.length);
+      const c = new DataView(center.buffer);
+      c.setUint32(0, 33639248, true);
+      c.setUint16(4, 20, true);
+      c.setUint16(6, 20, true);
+      c.setUint32(16, checksum, true);
+      c.setUint32(20, data.length, true);
+      c.setUint32(24, data.length, true);
+      c.setUint16(28, filename.length, true);
+      c.setUint32(42, offset, true);
+      center.set(filename, 46);
+      locals.push(local);
+      centers.push(center);
+      offset += local.length;
+    }
+    const centralSize = centers.reduce((sum, part) => sum + part.length, 0);
+    const end = new Uint8Array(22);
+    const e = new DataView(end.buffer);
+    e.setUint32(0, 101010256, true);
+    e.setUint16(8, centers.length, true);
+    e.setUint16(10, centers.length, true);
+    e.setUint32(12, centralSize, true);
+    e.setUint32(16, offset, true);
+    return new Blob([...locals, ...centers, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+  function createGlossaryWorkbook(rows, sourceLabel, targetLabel) {
+    const values = [[...columns], ...rows.map((row) => [row.id ?? "", row.source ?? "", row.translation ?? "", row.root ?? "", row.action ?? "replace"])];
+    const sheetRows = values.map((row, index) => `<row r="${index + 1}">${row.map((value, column) => `<c r="${String.fromCharCode(65 + column)}${index + 1}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`).join("")}</row>`).join("");
+    const sheet = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="${XMLNS}"><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="3" width="42" customWidth="1"/><col min="4" max="4" width="28" customWidth="1"/><col min="5" max="5" width="16" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`;
+    return zipFiles({
+      "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+      "_rels/.rels": `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="${XMLNS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${escapeXml(`${sourceLabel} to ${targetLabel}`.slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+      "xl/worksheets/sheet1.xml": sheet
+    });
+  }
+  async function readZipEntry(buffer, name) {
+    const view = new DataView(buffer);
+    let end = -1;
+    for (let at2 = view.byteLength - 22; at2 >= Math.max(0, view.byteLength - 65557); at2--) {
+      if (view.getUint32(at2, true) === 101010256) {
+        end = at2;
+        break;
+      }
+    }
+    if (end < 0) throw new Error("\u0424\u0430\u0439\u043B Excel \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D.");
+    let at = view.getUint32(end + 16, true);
+    const count = view.getUint16(end + 10, true);
+    for (let i = 0; i < count; i++) {
+      if (view.getUint32(at, true) !== 33639248) throw new Error("\u0424\u0430\u0439\u043B Excel \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D.");
+      const method = view.getUint16(at + 10, true);
+      const size = view.getUint32(at + 20, true);
+      const length = view.getUint16(at + 28, true);
+      const extra = view.getUint16(at + 30, true);
+      const comment = view.getUint16(at + 32, true);
+      const filename = decoder.decode(new Uint8Array(buffer, at + 46, length));
+      if (filename === name) {
+        const local = view.getUint32(at + 42, true);
+        if (view.getUint32(local, true) !== 67324752) throw new Error("\u0424\u0430\u0439\u043B Excel \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D.");
+        const dataAt = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+        const bytes = new Uint8Array(buffer, dataAt, size);
+        if (method === 0) return decoder.decode(bytes);
+        if (method !== 8 || typeof DecompressionStream === "undefined") throw new Error("\u0424\u043E\u0440\u043C\u0430\u0442 \u0441\u0436\u0430\u0442\u0438\u044F Excel \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F.");
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return decoder.decode(await new Response(stream).arrayBuffer());
+      }
+      at += 46 + length + extra + comment;
+    }
+    return null;
+  }
+  function parseXml(xml) {
+    const document2 = new DOMParser().parseFromString(xml, "application/xml");
+    if (document2.getElementsByTagName("parsererror").length) throw new Error("\u041E\u0448\u0438\u0431\u043A\u0430 XML \u0432 \u0444\u0430\u0439\u043B\u0435 Excel.");
+    return document2;
+  }
+  async function readGlossaryWorkbook(file, expectedSource, expectedTarget) {
+    if (file.size > 8e6) throw new Error("\u0424\u0430\u0439\u043B Excel \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0431\u043E\u043B\u044C\u0448\u043E\u0439 (\u043C\u0430\u043A\u0441\u0438\u043C\u0443\u043C 8 \u041C\u0411).");
+    const buffer = await file.arrayBuffer();
+    const workbookXml = await readZipEntry(buffer, "xl/workbook.xml");
+    const workbookName = workbookXml && parseXml(workbookXml).getElementsByTagNameNS(XMLNS, "sheet")[0]?.getAttribute("name");
+    if (workbookName !== `${expectedSource} to ${expectedTarget}`.slice(0, 31))
+      throw new Error(`\u0424\u0430\u0439\u043B \u043F\u0440\u0435\u0434\u043D\u0430\u0437\u043D\u0430\u0447\u0435\u043D \u0434\u043B\u044F \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u044F\u0437\u044B\u043A\u0430. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0433\u0440\u0443\u0437\u0438\u0442\u0435 ${expectedTarget} \u0438\u0437 CHECKform.`);
+    const sheetXml = await readZipEntry(buffer, "xl/worksheets/sheet1.xml");
+    if (!sheetXml) throw new Error("\u041D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u043F\u0435\u0440\u0432\u044B\u0439 \u043B\u0438\u0441\u0442 Excel. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0432\u044B\u0433\u0440\u0443\u0437\u043A\u0443 CHECKform \u043A\u0430\u043A \u0448\u0430\u0431\u043B\u043E\u043D.");
+    const sharedXml = await readZipEntry(buffer, "xl/sharedStrings.xml");
+    const strings = sharedXml ? Array.from(parseXml(sharedXml).getElementsByTagNameNS(XMLNS, "si"), (node) => Array.from(node.getElementsByTagNameNS(XMLNS, "t"), (part) => part.textContent).join("")) : [];
+    const sheet = parseXml(sheetXml);
+    const rows = Array.from(sheet.getElementsByTagNameNS(XMLNS, "row"), (row) => {
+      const cells = Array(5).fill("");
+      for (const cell of row.getElementsByTagNameNS(XMLNS, "c")) {
+        const column = cell.getAttribute("r")?.match(/^[A-E]/u)?.[0].charCodeAt(0) - 65;
+        if (!Number.isInteger(column)) continue;
+        const type = cell.getAttribute("t");
+        const raw = type === "inlineStr" ? cell.getElementsByTagNameNS(XMLNS, "is")[0]?.textContent : cell.getElementsByTagNameNS(XMLNS, "v")[0]?.textContent;
+        cells[column] = type === "s" ? strings[Number(raw)] ?? "" : raw ?? "";
+      }
+      return cells;
+    });
+    if (columns.some((name, index) => rows[0]?.[index]?.trim() !== name))
+      throw new Error("\u041D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u044B \u043A\u043E\u043B\u043E\u043D\u043A\u0438 row_id, source, translation, root, action. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0432\u044B\u0433\u0440\u0443\u0437\u043A\u0443 CHECKform \u043A\u0430\u043A \u0448\u0430\u0431\u043B\u043E\u043D.");
+    return rows.slice(1).filter((row) => row.some((cell) => cell.trim())).map(([id, source, translation, root, action]) => ({
+      id: id.trim(),
+      source: source.trim(),
+      translation: translation.trim(),
+      root: root.trim(),
+      action: action.trim().toLowerCase() || "replace"
+    }));
+  }
 
   // src/glossary-collab.js
   var $2 = (id) => document.getElementById(id);
@@ -2187,6 +2343,8 @@
     const form = $2("glossary-proposal-form");
     const status = $2("glossary-collab-status");
     const codeInput = $2("glossary-member-code");
+    const importPreview = $2("glossary-import-preview");
+    let pendingImport = null;
     try {
       codeInput.value = localStorage.getItem(CODE_KEY) ?? "";
     } catch {
@@ -2249,6 +2407,125 @@
       }
       codeInput.value = "";
       status.textContent = "\u041A\u043E\u0434 \u0443\u0434\u0430\u043B\u0451\u043D \u0438\u0437 \u044D\u0442\u043E\u0433\u043E \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430.";
+    });
+    $2("glossary-export-xlsx").addEventListener("click", () => {
+      const target = $2("glossary-language").value;
+      const language = GLOSSARY_LANGUAGES3[target];
+      const source = GLOSSARY_LANGUAGES3[target === "uk" ? "ru" : "en"];
+      const rows = getGlossaryRows3().filter((row) => row.terms[source] || row.terms[language]);
+      const knownSources = new Map(rows.filter((row) => Number.isInteger(row.id) && row.terms[source]).map((row) => [row.terms[source].toLocaleLowerCase(), row.id]));
+      const values = rows.map((row) => {
+        const local = !Number.isInteger(row.id);
+        const knownId = knownSources.get((row.terms[source] ?? "").toLocaleLowerCase());
+        return {
+          id: local ? knownId ?? "" : row.id,
+          source: row.terms[source],
+          translation: row.terms[language],
+          root: row.roots?.[language] ?? "",
+          action: local ? knownId ? "add" : "new" : "replace"
+        };
+      });
+      const blob = createGlossaryWorkbook(values, source, language);
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = `CHECKform-glossary-${target}.xlsx`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3e4);
+      status.textContent = `\u0412\u044B\u0433\u0440\u0443\u0436\u0435\u043D\u043E ${values.length} \u0441\u0442\u0440\u043E\u043A \u0434\u043B\u044F ${target}. \u041C\u0435\u043D\u044F\u0439\u0442\u0435 \u043F\u0435\u0440\u0435\u0432\u043E\u0434, \u043A\u043E\u0440\u0435\u043D\u044C \u0438\u043B\u0438 action; \u0437\u0430\u0442\u0435\u043C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 \u0444\u0430\u0439\u043B.`;
+    });
+    $2("glossary-import-xlsx").addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+      try {
+        if (!sharedData) throw new Error("\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 \u043E\u0431\u0449\u0438\u0439 \u0441\u043B\u043E\u0432\u0430\u0440\u044C.");
+        const target = $2("glossary-language").value;
+        const language = GLOSSARY_LANGUAGES3[target];
+        const sourceLanguage2 = GLOSSARY_LANGUAGES3[target === "uk" ? "ru" : "en"];
+        const rows = await readGlossaryWorkbook(file, sourceLanguage2, language);
+        const current = new Map(getGlossaryRows3().map((row) => [String(row.id), row]));
+        const changes = [];
+        for (const [index, row] of rows.entries()) {
+          const line = index + 2;
+          if (!row.source && !row.translation) continue;
+          if (!row.source || row.source.length > 200 || row.translation.length > 200)
+            throw new Error(`\u0421\u0442\u0440\u043E\u043A\u0430 ${line}: \u043D\u0443\u0436\u0435\u043D \u0438\u0441\u0445\u043E\u0434\u043D\u044B\u0439 \u0442\u0435\u0440\u043C\u0438\u043D \u0434\u043E 200 \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432.`);
+          if (!row.translation) {
+            if (row.action === "replace") continue;
+            throw new Error(`\u0421\u0442\u0440\u043E\u043A\u0430 ${line}: \u043D\u0443\u0436\u0435\u043D \u043F\u0435\u0440\u0435\u0432\u043E\u0434 \u0434\u043B\u044F \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u0430.`);
+          }
+          if (row.root && (row.root.length > 100 || !/^[\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*(?:[ \u00a0-][\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*){0,3}$/u.test(row.root)))
+            throw new Error(`\u0421\u0442\u0440\u043E\u043A\u0430 ${line}: \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043A\u043E\u0440\u0435\u043D\u044C.`);
+          if (!["replace", "add", "new"].includes(row.action)) throw new Error(`\u0421\u0442\u0440\u043E\u043A\u0430 ${line}: action \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C replace, add \u0438\u043B\u0438 new.`);
+          if (row.action === "new") {
+            changes.push({ mode: "new", rowId: 0, language, sourceTerm: row.source, value: row.translation, root: row.root || null });
+            continue;
+          }
+          const id = Number(row.id);
+          const published = publishedRow(id);
+          if (!Number.isInteger(id) || !published) throw new Error(`\u0421\u0442\u0440\u043E\u043A\u0430 ${line}: \u0443\u043A\u0430\u0436\u0438\u0442\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u044E\u0449\u0438\u0439 row_id.`);
+          const actualSource = publishedTerm(published, sourceLanguage2);
+          if (row.source !== actualSource) throw new Error(`\u0421\u0442\u0440\u043E\u043A\u0430 ${line}: \u0438\u0441\u0445\u043E\u0434\u043D\u044B\u0439 \u0442\u0435\u0440\u043C\u0438\u043D \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0435\u0442 \u0441\u043E \u0441\u0442\u0440\u043E\u043A\u043E\u0439 ${id}.`);
+          const previous = publishedTerm(published, language);
+          if (row.action === "replace" && row.translation === previous && row.root === (current.get(String(id))?.roots?.[language] ?? "")) continue;
+          changes.push({
+            mode: row.action,
+            rowId: id,
+            language,
+            sourceTerm: actualSource,
+            previous,
+            value: row.translation,
+            root: row.root || null
+          });
+        }
+        if (changes.length > 1e3) throw new Error("\u0417\u0430 \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043C\u043E\u0436\u043D\u043E \u0438\u043C\u043F\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043D\u0435 \u0431\u043E\u043B\u0435\u0435 1000 \u043F\u0440\u0430\u0432\u043E\u043A.");
+        pendingImport = { changes, baseVersion: sharedData.version, target };
+        $2("glossary-import-summary").textContent = changes.length ? `${rows.length} \u0441\u0442\u0440\u043E\u043A \u0432 \u0444\u0430\u0439\u043B\u0435 \xB7 ${changes.length} \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439 \u0434\u043B\u044F ${target}. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0439 \u044F\u0437\u044B\u043A \u0438 \u043E\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439\u0442\u0435 \u0438\u0445 \u0441 \u043B\u0438\u0447\u043D\u044B\u043C \u043A\u043E\u0434\u043E\u043C.` : `${rows.length} \u0441\u0442\u0440\u043E\u043A \u0432 \u0444\u0430\u0439\u043B\u0435 \xB7 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439 \u043D\u0435\u0442.`;
+        $2("glossary-import-publish").disabled = !changes.length;
+        importPreview.hidden = false;
+        importPreview.scrollIntoView({ block: "nearest" });
+      } catch (error) {
+        pendingImport = null;
+        importPreview.hidden = true;
+        status.textContent = error.message;
+      }
+    });
+    $2("glossary-import-cancel").addEventListener("click", () => {
+      pendingImport = null;
+      importPreview.hidden = true;
+    });
+    $2("glossary-import-publish").addEventListener("click", async () => {
+      if (!pendingImport?.changes.length || !api || !codeInput.value.trim())
+        return void (status.textContent = "\u0414\u043B\u044F \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438 Excel \u043D\u0443\u0436\u0435\u043D \u043B\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0434 \u0438 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u043A \u043E\u0431\u0449\u0435\u043C\u0443 \u0441\u043B\u043E\u0432\u0430\u0440\u044E.");
+      if (pendingImport.target !== $2("glossary-language").value)
+        return void (status.textContent = "\u042F\u0437\u044B\u043A \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u044F\u0437\u044B\u043A \u0438\u0437 \u0444\u0430\u0439\u043B\u0430 \u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 Excel \u0441\u043D\u043E\u0432\u0430.");
+      const button = $2("glossary-import-publish");
+      button.disabled = true;
+      status.textContent = "\u041F\u0443\u0431\u043B\u0438\u043A\u0443\u044E \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0438\u0437 Excel\u2026";
+      try {
+        const response = await fetch(`${api}/v1/bulk-changes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${codeInput.value.trim()}` },
+          body: JSON.stringify(pendingImport)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `\u041E\u0448\u0438\u0431\u043A\u0430 ${response.status}`);
+        const count = pendingImport.changes.length;
+        pendingImport = null;
+        importPreview.hidden = true;
+        await refreshSharedGlossary(() => {
+          onChange();
+          refreshView();
+        });
+        status.textContent = `\u041E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D\u043E ${count} \u043F\u0440\u0430\u0432\u043E\u043A \xB7 \u0432\u0435\u0440\u0441\u0438\u044F ${result.version}, \u0430\u0432\u0442\u043E\u0440 ${result.actor}.`;
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
     });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();

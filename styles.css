@@ -536,7 +536,11 @@ dialog { border-color: var(--line); border-radius: 10px; box-shadow: 0 18px 55px
 .glossary-head h2 { margin: 5px 0 6px; font-size: 27px; letter-spacing: -.035em; }
 .glossary-head p { max-width: 620px; line-height: 1.45; }
 .glossary-toolbar { grid-area: toolbar; padding: 14px 28px; background: #f7f9fc; }
+.glossary-toolbar { flex-wrap: wrap; }
 .glossary-toolbar input { max-width: 560px; background: #fff; }
+.glossary-excel-actions { display: inline-flex; gap: 7px; align-items: center; }
+.glossary-excel-actions button, .glossary-excel-actions label { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 11px; border: 1px solid #c7d4e6; border-radius: 7px; background: #fff; color: #315985; font: 600 12px "Segoe UI", Arial, sans-serif; cursor: pointer; white-space: nowrap; }
+.glossary-excel-actions button:hover, .glossary-excel-actions label:hover { border-color: #95afe0; background: #eef3ff; }
 .glossary-toolbar #glossary-count { padding: 6px 10px; border-radius: 6px; background: #e9eef5; color: #46556b; font-weight: 600; }
 .glossary-add-form { grid-area: add; padding: 16px 22px 14px; background: #fff; }
 .glossary-local-label { grid-column: 1 / -1; color: #79879a; font-size: 11px; }
@@ -579,6 +583,10 @@ dialog { border-color: var(--line); border-radius: 10px; box-shadow: 0 18px 55px
 .glossary-proposal-mode { display: grid; gap: 9px; padding: 12px; border-radius: 8px; background: #f1f5fb; font-size: 12px; }
 .glossary-collab-actions button[type="submit"] { background: #185bb5; color: #fff; border-color: #185bb5; }
 .glossary-local-note { margin-top: 22px !important; padding-top: 14px; border-top: 1px solid #e2e8ef; color: #78869a; font-size: 11px; line-height: 1.45; }
+.glossary-import-preview { margin: 12px 0; padding: 13px; border: 1px solid #c9d6ed; border-radius: 8px; background: #f1f5ff; font-size: 12px; }
+.glossary-import-preview strong { display: block; margin-bottom: 5px; }
+.glossary-import-preview p { line-height: 1.45; }
+.glossary-import-preview button { margin: 0 6px 5px 0; font-size: 12px; }
 .gmt-access { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px; padding: 13px 22px; border-bottom: 1px solid #e2e8ef; background: #f7f9fc; font-size: 12px; }
 .gmt-access label { font-weight: 600; color: #33445a; }
 .gmt-access input { width: min(260px, 100%); min-height: 35px; padding: 6px 9px; border: 1px solid #cbd6e3; border-radius: 6px; background: #fff; }

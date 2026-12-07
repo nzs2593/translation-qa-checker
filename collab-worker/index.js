@@ -103,6 +103,19 @@ export function applyTimezoneChange(data, change, actor) {
   return { data, audit: { actor, language: change.language, previous, rule: data.overrides[change.language] } };
 }
 
+export function applyBulkChanges(data, request, actor) {
+  if (!Number.isInteger(request?.baseVersion) || request.baseVersion !== data.version ||
+      !Array.isArray(request.changes) || !request.changes.length || request.changes.length > 1000)
+    throw new Error("Некорректный импорт или словарь уже обновлён. Загрузите свежую версию.");
+  const audit = [];
+  for (const change of request.changes) {
+    const next = applyChange(data, { ...change, baseVersion: data.version }, actor);
+    data = next.data;
+    audit.push(next.audit);
+  }
+  return { data, audit: { actor, mode: "excel-import", count: audit.length, changes: audit } };
+}
+
 async function blocked(db, clientKey) {
   const now = Math.floor(Date.now() / 1000);
   const row = await db.prepare("SELECT window_start, failures FROM login_attempts WHERE client_key = ?").bind(clientKey).first();
@@ -133,7 +146,7 @@ export default {
       const row = await env.DB.prepare("SELECT rules_json FROM timezone_revisions ORDER BY version DESC LIMIT 1").first();
       return row ? response(JSON.parse(row.rules_json), 200, origin) : response({ error: "Таблица GMT не загружена." }, 503, origin);
     }
-    if (request.method !== "POST" || !["/v1/changes", "/v1/timezone-changes"].includes(url.pathname))
+    if (request.method !== "POST" || !["/v1/changes", "/v1/timezone-changes", "/v1/bulk-changes"].includes(url.pathname))
       return response({ error: "Маршрут не найден." }, 404, origin);
     const clientKey = request.headers.get("CF-Connecting-IP") ?? "unknown";
     if (await blocked(env.DB, clientKey)) return response({ error: "Слишком много попыток. Повторите через 15 минут." }, 429, origin);
@@ -158,7 +171,8 @@ export default {
     if (!latest) return response({ error: timezones ? "Таблица GMT не загружена." : "Словарь не загружен." }, 503, origin);
     let next;
     try { next = timezones ? applyTimezoneChange(JSON.parse(latest.rules_json), change, member.id) :
-      applyChange(JSON.parse(latest.glossary_json), change, member.id); }
+      url.pathname === "/v1/bulk-changes" ? applyBulkChanges(JSON.parse(latest.glossary_json), change, member.id) :
+        applyChange(JSON.parse(latest.glossary_json), change, member.id); }
     catch (error) { return response({ error: error.message }, 409, origin); }
     try {
       await env.DB.prepare(timezones ?

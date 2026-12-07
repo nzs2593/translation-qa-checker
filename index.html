@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CHECKform</title>
-    <link rel="stylesheet" href="styles.css?v=2.20" />
+    <link rel="stylesheet" href="styles.css?v=2.21" />
   </head>
   <body>
     <main class="app-shell">
@@ -147,6 +147,7 @@
           <input id="glossary-search" type="search" placeholder="Search terms or translations…" autocomplete="off" />
           <span id="glossary-source-rule"></span>
           <span id="glossary-count"></span>
+          <div class="glossary-excel-actions"><button type="button" id="glossary-export-xlsx" title="Выгрузить выбранный язык в Excel">↓ Excel</button><label for="glossary-import-xlsx" title="Загрузить изменения для выбранного языка из Excel">↑ Excel</label><input id="glossary-import-xlsx" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden /></div>
         </div>
         <form id="glossary-add-form" class="glossary-add-form">
           <span class="glossary-local-label">Личный черновик · только на этом устройстве</span>
@@ -165,6 +166,7 @@
           <div class="glossary-collab-head"><div><span class="glossary-eyebrow">КОМАНДНЫЙ СЛОВАРЬ</span><h3>Правка термина</h3><p>Выберите термин в таблице, чтобы добавить перевод или заменить существующий.</p></div></div>
           <button type="button" id="glossary-new-shared">+ Новый термин</button>
           <div class="glossary-collab-access"><label>Личный код <input id="glossary-member-code" type="password" autocomplete="off" spellcheck="false" placeholder="Код участника" /></label><button type="button" id="glossary-save-code">Сохранить на этом устройстве</button><button type="button" id="glossary-forget-code">Забыть код</button></div>
+          <div id="glossary-import-preview" class="glossary-import-preview" hidden><strong>Импорт Excel</strong><p id="glossary-import-summary"></p><button type="button" id="glossary-import-publish">Опубликовать изменения</button><button type="button" id="glossary-import-cancel">Отмена</button></div>
           <form id="glossary-proposal-form" hidden>
             <h4 id="glossary-proposal-title">Общая правка</h4>
             <input id="glossary-proposal-row" type="hidden" />
@@ -246,6 +248,6 @@
         </table>
       </div>
     </dialog>
-    <script defer src="checkform.bundle.js?v=2.21"></script>
+    <script defer src="checkform.bundle.js?v=2.22"></script>
   </body>
 </html>

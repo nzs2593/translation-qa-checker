@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { applyChange, applyTimezoneChange, codeHash } from "../collab-worker/index.js";
+import { applyBulkChanges, applyChange, applyTimezoneChange, codeHash } from "../collab-worker/index.js";
 
 const base = { schema: "checkform-shared-glossary-v1", version: 1, updatedAt: null,
   overrides: {}, rootOverrides: {}, customRows: [] };
@@ -39,4 +39,11 @@ assert.equal(changedTimezone.data.overrides.az.offsetMinutes, 240);
 assert.equal(changedTimezone.audit.actor, "zakharov.n");
 assert.throws(() => applyTimezoneChange(structuredClone(changedTimezone.data), timezoneEdit, "sitnikova.r"), /обновлена/u);
 assert.throws(() => applyTimezoneChange(structuredClone(timezones), { ...timezoneEdit, rule: { ...timezoneEdit.rule, offsetMinutes: 900 } }, "zakharov.n"), /Некорректное/u);
+const batch = applyBulkChanges(structuredClone(base), { baseVersion: 1, changes: [replace,
+  { mode: "add", rowId: 7, language: "es-AR", sourceTerm: "account", value: "otra cuenta", root: null }] }, "zakharov.n");
+assert.equal(batch.data.version, 3);
+assert.equal(batch.data.customRows[0].terms["es-AR"], "otra cuenta");
+assert.equal(batch.audit.count, 2);
+assert.throws(() => applyBulkChanges(structuredClone(base), { baseVersion: 1, changes: [replace,
+  { mode: "replace", rowId: 7, language: "es-AR", sourceTerm: "account", previous: "wrong", value: "bad" }] }, "zakharov.n"), /Перевод/u);
 console.log("Collaboration worker tests passed");

@@ -8,6 +8,7 @@ The 821 base terms come from `src/glossary-data.js`, generated from the workbook
 - D1: `checkform-glossary`
 - Public read: `GET /v1/glossary` (same visibility as the existing public GitHub Pages glossary)
 - Authenticated edit: `POST /v1/changes`, bearer personal code
+- Authenticated Excel import: `POST /v1/bulk-changes`, bearer personal code; up to 1000 changes from one selected language per atomic revision
 - Public GMT read: `GET /v1/timezones`
 - Authenticated GMT edit: `POST /v1/timezone-changes`, the same personal code
 
@@ -18,3 +19,5 @@ To disable a member, set `active = 0` for that member in D1. To rotate one code,
 Every accepted edit creates a new immutable `revisions` or `timezone_revisions` row. To inspect history, query `SELECT version, actor_id, changed_at, change_json FROM revisions ORDER BY version DESC` (or the GMT table). To roll back a term or rule, publish a new change that restores the prior value; do not delete revision rows.
 
 The public site and extension read `data/collaboration-config.json` to locate the Worker. The extension's manifest must include the Worker's exact host in `host_permissions`. The Chrome Web Store privacy disclosure must include the personal code and glossary/GMT edit data flow before uploading a new package.
+
+The site's Glossary tab exports the selected language as `.xlsx` with `row_id`, `source`, `translation`, `root`, and `action` columns. Import validates the sheet language and previews the change count before publishing with a member code. English is the source for most languages; Ukrainian uses Russian. Shared changes become available to the extension at its next glossary refresh.
