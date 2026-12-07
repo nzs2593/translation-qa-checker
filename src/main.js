@@ -1,15 +1,15 @@
-import { runRuleEngine } from "./engine.js?v=3.0";
-import { detectLanguage } from "./language-detection.js?v=1.3";
+import { runRuleEngine } from "./engine.js";
+import { detectLanguage } from "./language-detection.js";
 import { LANGUAGE_PROFILES } from "./profiles.js";
 import { readDocxText } from "./docx.js";
-import { getGlossaryRows, loadGlossaryEdits } from "./glossary.js?v=2.2";
+import { getGlossaryRows, loadGlossaryEdits } from "./glossary.js";
 import { initGlossaryView } from "./glossary-view.js";
 import { initGlossaryCollab } from "./glossary-collab.js";
 import { initGmtView } from "./gmt-view.js";
 import { initLanguageRulesView } from "./language-rules-view.js";
 import { formatTimezone, getTimezoneRule, loadTimezoneRules } from "./timezone-rules.js";
-import { selectPrimaryLanguageBlock } from "./text-segmentation.js?v=1.5";
-import { ISSUE_CATALOG, getLocale, issueDescription, poolLabel, profileLabel, setLocale, severityLabel, t } from "./i18n.js?v=2.2";
+import { selectPrimaryLanguageBlock } from "./text-segmentation.js";
+import { ISSUE_CATALOG, getLocale, issueDescription, poolLabel, profileLabel, setLocale, severityLabel, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
 const sourceLanguage = $("source-language");
@@ -584,7 +584,7 @@ glossaryView = initGlossaryView({
   getGoalLanguage: () => targetLanguage.value === "auto" ? detectLanguage(targetText.value).code : targetLanguage.value,
   onChange: render
 });
-initGlossaryCollab({ onChange: render, refreshView: () => glossaryView.refresh() });
+const glossaryCollab = initGlossaryCollab({ onChange: render, refreshView: () => glossaryView.refresh() });
 gmtView = initGmtView({ getLocale: () => currentLocale, onChange: render });
 languageRulesView = initLanguageRulesView({ getLocale: () => currentLocale });
 
@@ -601,13 +601,14 @@ for (const tab of document.querySelectorAll(".workspace-tab")) {
       if (active) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     }
-    if (view === "glossary") glossaryView.refresh();
+    if (view === "glossary") { glossaryView.refresh(); glossaryCollab.refreshSharedGlossary(); }
     if (view === "gmt") gmtView.refreshShared();
     if (view === "rules") languageRulesView.refresh();
   });
 }
 
 setInterval(() => gmtView.refreshShared(), 5 * 60 * 1000);
+setInterval(() => glossaryCollab.refreshSharedGlossary(), 5 * 60 * 1000);
 
 applyTranslations();
 render();

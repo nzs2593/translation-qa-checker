@@ -1,9 +1,9 @@
-import { checkDatesAndTime } from "./dates-time.js?v=2.1";
+import { checkDatesAndTime } from "./dates-time.js";
 import { getTimezoneRule } from "./timezone-rules.js";
-import { createIssue, location } from "./domain.js?v=1.1";
+import { createIssue, location } from "./domain.js";
 import { getProfile } from "./profiles.js";
-import { checkGlossary } from "./glossary.js?v=2.2";
-import { pairHeaderBlocks, pairLabeledSegments } from "./segments.js?v=1.1";
+import { checkGlossary } from "./glossary.js";
+import { pairHeaderBlocks, pairLabeledSegments } from "./segments.js";
 
 const NUMBER_RE = /(?<![\w.,])(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[Kk]?(?![\w]|[.,](?=\d))/g;
 const PLACEHOLDER_RE = /\{[^{}]+\}|%\w+|\$\{[^}]+\}/g;

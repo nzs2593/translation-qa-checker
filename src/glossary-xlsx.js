@@ -1,6 +1,6 @@
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const columns = ["row_id", "source", "translation", "root", "action"];
+const columns = ["source", "translation", "root", "row_id"];
 const XMLNS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
 function escapeXml(value) {
@@ -48,10 +48,10 @@ function zipFiles(files) {
 }
 
 export function createGlossaryWorkbook(rows, sourceLabel, targetLabel) {
-  const values = [[...columns], ...rows.map((row) => [row.id ?? "", row.source ?? "", row.translation ?? "", row.root ?? "", row.action ?? "replace"])];
+  const values = [[...columns], ...rows.map((row) => [row.source ?? "", row.translation ?? "", row.root ?? "", row.id ?? ""])];
   const sheetRows = values.map((row, index) => `<row r="${index + 1}">${row.map((value, column) =>
     `<c r="${String.fromCharCode(65 + column)}${index + 1}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`).join("")}</row>`).join("");
-  const sheet = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="${XMLNS}"><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="3" width="42" customWidth="1"/><col min="4" max="4" width="28" customWidth="1"/><col min="5" max="5" width="16" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`;
+  const sheet = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="${XMLNS}"><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols><col min="1" max="2" width="42" customWidth="1"/><col min="3" max="3" width="28" customWidth="1"/><col min="4" max="4" width="12" hidden="1" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`;
   return zipFiles({
     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
     "_rels/.rels": `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
@@ -104,7 +104,7 @@ export async function readGlossaryWorkbook(file, expectedSource, expectedTarget)
   const buffer = await file.arrayBuffer();
   const workbookXml = await readZipEntry(buffer, "xl/workbook.xml");
   const workbookName = workbookXml && parseXml(workbookXml).getElementsByTagNameNS(XMLNS, "sheet")[0]?.getAttribute("name");
-  if (workbookName !== `${expectedSource} to ${expectedTarget}`.slice(0, 31))
+  if (workbookName?.includes(" to ") && workbookName !== `${expectedSource} to ${expectedTarget}`.slice(0, 31))
     throw new Error(`Файл предназначен для другого языка. Сначала выгрузите ${expectedTarget} из CHECKform.`);
   const sheetXml = await readZipEntry(buffer, "xl/worksheets/sheet1.xml");
   if (!sheetXml) throw new Error("Не найден первый лист Excel. Используйте выгрузку CHECKform как шаблон.");
@@ -113,9 +113,10 @@ export async function readGlossaryWorkbook(file, expectedSource, expectedTarget)
     Array.from(node.getElementsByTagNameNS(XMLNS, "t"), (part) => part.textContent).join("")) : [];
   const sheet = parseXml(sheetXml);
   const rows = Array.from(sheet.getElementsByTagNameNS(XMLNS, "row"), (row) => {
-    const cells = Array(5).fill("");
+    const cells = Array(32).fill("");
     for (const cell of row.getElementsByTagNameNS(XMLNS, "c")) {
-      const column = cell.getAttribute("r")?.match(/^[A-E]/u)?.[0].charCodeAt(0) - 65;
+      const columnName = cell.getAttribute("r")?.match(/^[A-Z]+/u)?.[0];
+      const column = columnName ? [...columnName].reduce((value, letter) => value * 26 + letter.charCodeAt(0) - 64, 0) - 1 : -1;
       if (!Number.isInteger(column)) continue;
       const type = cell.getAttribute("t");
       const raw = type === "inlineStr" ? cell.getElementsByTagNameNS(XMLNS, "is")[0]?.textContent :
@@ -124,9 +125,16 @@ export async function readGlossaryWorkbook(file, expectedSource, expectedTarget)
     }
     return cells;
   });
-  if (columns.some((name, index) => rows[0]?.[index]?.trim() !== name))
-    throw new Error("Не найдены колонки row_id, source, translation, root, action. Используйте выгрузку CHECKform как шаблон.");
-  return rows.slice(1).filter((row) => row.some((cell) => cell.trim())).map(([id, source, translation, root, action]) => ({
-    id: id.trim(), source: source.trim(), translation: translation.trim(), root: root.trim(), action: action.trim().toLowerCase() || "replace"
+  const headers = rows[0]?.map((value) => value.trim().toLocaleLowerCase()) ?? [];
+  const column = (names) => headers.findIndex((value) => names.includes(value));
+  const sourceIndex = column(["source", "оригинал", "исходный термин", expectedSource.toLocaleLowerCase()]);
+  const targetIndex = column(["translation", "target", "перевод", "целевой термин", expectedTarget.toLocaleLowerCase()]);
+  const rootIndex = column(["root", "корень"]);
+  const idIndex = column(["row_id", "id", "номер"]);
+  if (sourceIndex < 0 || targetIndex < 0)
+    throw new Error("В Excel нужны столбцы source и translation (или Оригинал и Перевод).");
+  return rows.slice(1).filter((row) => row.some((cell) => cell.trim())).map((row) => ({
+    id: row[idIndex]?.trim() ?? "", source: row[sourceIndex]?.trim() ?? "",
+    translation: row[targetIndex]?.trim() ?? "", root: row[rootIndex]?.trim() ?? ""
   }));
 }

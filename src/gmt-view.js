@@ -1,5 +1,5 @@
 import { LANGUAGE_PROFILES } from "./profiles.js";
-import { formatTimezone, getTimezoneRule, selectedSeasonOffsetMinutes, setSharedTimezoneRules, timezoneSourceLanguage } from "./timezone-rules.js";
+import { formatTimezone, getTimezoneRule, selectedSeasonOffsetMinutes, setSharedTimezoneRules, timezoneSourceLanguage, TIMEZONE_ZONES } from "./timezone-rules.js";
 import { profileLabel, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -64,7 +64,7 @@ export function initGmtView({ getLocale, onChange }) {
       mode.add(new Option(t(locale, "gmtInherit"), "source"));
       mode.add(new Option(t(locale, "gmtEquivalent"), "equivalent"));
       mode.add(new Option(t(locale, "gmtFixed"), "fixed"));
-      if (rule.zone || ["da", "uk"].includes(code)) mode.add(new Option(t(locale, "gmtSeasonal"), "seasonal"));
+      mode.add(new Option(t(locale, "gmtSeasonal"), "seasonal"));
       mode.value = rule.mode; modeCell.append(mode);
       const labelCell = document.createElement("td");
       const label = document.createElement("select"); label.dataset.field = "label";
@@ -79,6 +79,13 @@ export function initGmtView({ getLocale, onChange }) {
       const seasonCell = document.createElement("td");
       if (rule.mode === "seasonal") {
         const group = document.createElement("div"); group.className = "gmt-season-buttons";
+        const zone = document.createElement("select"); zone.dataset.field = "zone";
+        zone.setAttribute("aria-label", `${code} · часовой пояс`);
+        for (const [languageCode, zoneName] of Object.entries(TIMEZONE_ZONES)) {
+          if (![...zone.options].some((option) => option.value === zoneName)) zone.add(new Option(zoneName, zoneName));
+        }
+        zone.value = rule.zone ?? TIMEZONE_ZONES[code];
+        seasonCell.append(zone);
         for (const [value, caption] of [["auto", "Авто"], ["summer", "Лето"], ["winter", "Зима"]]) {
           const button = document.createElement("button"); button.type = "button";
           button.dataset.season = value; button.textContent = caption;
@@ -105,11 +112,13 @@ export function initGmtView({ getLocale, onChange }) {
     const label = row.querySelector('[data-field="label"]').value;
     const offset = Number(row.querySelector('[data-field="offset"]').value);
     const next = {
-      mode, label, offsetMinutes: ["MSK", "МСК"].includes(label) ? 180 : Math.round(offset * 60),
-      ...(mode === "seasonal" ? { zone: getTimezoneRule(code).zone ?? (code === "da" ? "Europe/Copenhagen" : "Europe/Kyiv"),
+      mode, label: mode === "seasonal" ? "GMT" : label,
+      offsetMinutes: mode === "seasonal" ? 0 : ["MSK", "МСК"].includes(label) ? 180 : Math.round(offset * 60),
+      ...(mode === "seasonal" ? { zone: row.querySelector('[data-field="zone"]')?.value ?? getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code],
         season: requestedSeason ?? getTimezoneRule(code).season ?? "auto" } : {})
     };
-    if (!Number.isFinite(offset) || Math.abs(offset * 60 - next.offsetMinutes) > 0.001) {
+    if (!Number.isFinite(offset) || (mode === "fixed" && !["MSK", "МСК"].includes(label) &&
+      Math.abs(offset * 60 - next.offsetMinutes) > 0.001)) {
       status.textContent = t(getLocale(), "gmtSaveError");
       refresh();
       return;

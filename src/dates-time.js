@@ -1,4 +1,4 @@
-import { createIssue, location } from "./domain.js?v=1.1";
+import { createIssue, location } from "./domain.js";
 import { expectedTimezone, formatTimezone } from "./timezone-rules.js";
 
 const MONTHS = {

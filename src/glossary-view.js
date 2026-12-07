@@ -1,4 +1,4 @@
-import { GLOSSARY_LANGUAGES, addGlossaryRow, getGlossaryRows, glossarySourceLanguage, updateGlossaryRoot, updateGlossaryTerm } from "./glossary.js?v=2.3";
+import { GLOSSARY_LANGUAGES, addGlossaryRow, getGlossaryRows, glossarySourceLanguage, updateGlossaryRoot, updateGlossaryTerm } from "./glossary.js";
 import { LANGUAGE_PROFILES } from "./profiles.js";
 import { profileLabel, t } from "./i18n.js";
 

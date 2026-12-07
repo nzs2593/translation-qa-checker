@@ -12,13 +12,13 @@ The first live Crowdin segment check confirmed that source and target can be rea
 
 Currency checks now cover every occurrence. If source and target use the same currency, CHECKform normalizes locale separators and compares the amounts, then checks target placement and spacing. If the currency changes, each occurrence becomes an informational conversion review; no exchange rate is assumed. The currency checkbox disables these currency findings and monetary numeric comparisons.
 
-Once both texts are present, the separate Goal language upload card disappears. Its language selector and file picker move into Target Review, leaving the source and target editors at equal size. Currency checks can be turned on or off without disabling other findings. Review findings can be moved with a pointer drag handle or the side/bottom button.
+Once both texts are present, the separate Target language upload card disappears. Its language selector and file picker move into Target Review, leaving the source and target editors at equal size. Currency checks can be turned on or off without disabling other findings. Review findings can be moved with a pointer drag handle or the side/bottom button.
 
 In v2.6, findings follow their position in the target document. Source passages have neutral reference styling; the target carries the warning color and a hover explanation. Paragraph numbers and dotted boundaries use a separate visual style. Once both documents are loaded, the editors occupy equal columns. Findings can be docked on the right and resized by dragging the divider, or returned below the editors. **Start again** clears the current pair and its finding decisions while retaining saved glossary and GMT rules. A Spanish `del 50%` no longer causes a spurious numeric mismatch.
 
 Local, deterministic translation QA checker. It uses only rule-based checks and never rewrites the target text. The UI follows the existing LOCform visual language with compact white panels, thin blue borders and blue actions.
 
-Original and Goal text can be pasted, loaded from `.txt`/`.html`, or dropped as `.docx` files. Drop the Original file into the Original card and the Goal file into the Goal Language card; after both are received, the Original file appears on the left and the Goal file appears in the large review window on the right. DOCX extraction is performed locally in the browser, without an external service.
+Original and Target text can be pasted, loaded from `.txt`/`.html`, or dropped as `.docx` files. Drop the Original file into the Original card and the Target file into the Target language card; after both are received, the Original file appears on the left and the Target file appears in the large review window on the right. DOCX extraction is performed locally in the browser, without an external service.
 
 ## Architecture
 
@@ -77,5 +77,5 @@ node tests/dates-time.test.mjs
 - Score notation such as `54:41` → `54-41` is treated as the same score, while an extra or missing numeric token inside a paragraph remains reportable.
 - Highlight numbers and the numbered Review findings use the same included-finding order; overlapping checks are shown together on one marked fragment (for example `2, 3`).
 - Clicking a finding focuses and scrolls to the corresponding positions in both Source and Goal when both locations are available.
-- Glossary checks use English as the source for most goal languages and Russian for Ukrainian. A term present in the source must have its listed translation in the corresponding goal paragraph. Longer glossary phrases take precedence over contained single words; duplicate source rows supply alternative acceptable translations. Empty glossary translations are displayed for editing and do not produce a finding.
+- Glossary checks use English as the source for most target languages and Russian for Ukrainian. A term present in the source must have its listed translation in the corresponding target paragraph. Longer glossary phrases take precedence over contained single words; duplicate source rows supply alternative acceptable translations. Empty glossary translations are displayed for editing and do not produce a finding.
 - The other pools have conservative deterministic baseline checks; deeper linguistic rules remain future increments.

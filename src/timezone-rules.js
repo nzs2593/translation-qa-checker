@@ -2,6 +2,11 @@ import { LANGUAGE_PROFILES } from "./profiles.js";
 
 const STORAGE_KEY = "checkform-timezone-rules-v1";
 const SOURCE_LANGUAGE = Object.freeze({ uk: "ru" });
+export const TIMEZONE_ZONES = Object.freeze({
+  en: "Europe/London", ru: "Europe/Moscow", es: "Europe/Madrid", "es-AR": "America/Argentina/Buenos_Aires",
+  "uz-Cyrl": "Asia/Tashkent", "uz-Latn": "Asia/Tashkent", uk: "Europe/Kyiv", mn: "Asia/Ulaanbaatar",
+  da: "Europe/Copenhagen", "pt-BR": "America/Sao_Paulo", az: "Asia/Baku"
+});
 const DEFAULTS = Object.freeze(Object.fromEntries(Object.keys(LANGUAGE_PROFILES).map((code) => [code,
   code === "es-AR" || code === "pt-BR" ? { mode: "fixed", label: "GMT", offsetMinutes: -180 }
     : code === "ru" ? { mode: "fixed", label: "МСК", offsetMinutes: 180 }
@@ -38,7 +43,7 @@ export function validTimezoneRule(rule) {
   return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) &&
     ["GMT", "UTC", "MSK", "МСК"].includes(rule.label) &&
     Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 &&
-    (rule.mode !== "seasonal" || ["Europe/Copenhagen", "Europe/Kyiv"].includes(rule.zone) &&
+    (rule.mode !== "seasonal" || Object.values(TIMEZONE_ZONES).includes(rule.zone) &&
       (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) &&
     !(["MSK", "МСК"].includes(rule.label) && rule.offsetMinutes !== 180));
 }

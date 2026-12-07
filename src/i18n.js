@@ -8,7 +8,7 @@ const UI = {
     workspace: "Translation workspace",
     original: "ORIGINAL",
     sourceLanguage: "Source language",
-    goalLanguage: "Goal language",
+    goalLanguage: "Target language",
     sourcePlaceholder: "Paste the source text here or drop a file…",
     targetPlaceholder: "Paste the translation here…",
     dropOriginal: "Drop Original file here",

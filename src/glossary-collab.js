@@ -1,6 +1,7 @@
 import { GLOSSARY_DEFAULTS } from "./glossary-data.js";
 import { GLOSSARY_LANGUAGES, getGlossaryRows, setSharedGlossary } from "./glossary.js";
 import { createGlossaryWorkbook, readGlossaryWorkbook } from "./glossary-xlsx.js";
+import { planGlossaryImport } from "./glossary-import-plan.js";
 
 const $ = (id) => document.getElementById(id);
 const CONFIG_URL = new URL("data/collaboration-config.json", document.baseURI);
@@ -96,22 +97,15 @@ export function initGlossaryCollab({ onChange, refreshView }) {
     const language = GLOSSARY_LANGUAGES[target];
     const source = GLOSSARY_LANGUAGES[target === "uk" ? "ru" : "en"];
     const rows = getGlossaryRows().filter((row) => row.terms[source] || row.terms[language]);
-    const knownSources = new Map(rows.filter((row) => Number.isInteger(row.id) && row.terms[source])
-      .map((row) => [row.terms[source].toLocaleLowerCase(), row.id]));
-    const values = rows.map((row) => {
-      const local = !Number.isInteger(row.id);
-      const knownId = knownSources.get((row.terms[source] ?? "").toLocaleLowerCase());
-      return { id: local ? knownId ?? "" : row.id, source: row.terms[source],
-        translation: row.terms[language], root: row.roots?.[language] ?? "",
-        action: local ? knownId ? "add" : "new" : "replace" };
-    });
+    const values = rows.map((row) => ({ id: Number.isInteger(row.id) ? row.id : "",
+      source: row.terms[source], translation: row.terms[language], root: row.roots?.[language] ?? "" }));
     const blob = createGlossaryWorkbook(values, source, language);
     const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
     link.href = url; link.download = `CHECKform-glossary-${target}.xlsx`;
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    status.textContent = `Выгружено ${values.length} строк для ${target}. Меняйте перевод, корень или action; затем загрузите файл.`;
+    status.textContent = `Выгружено ${values.length} строк для ${target}. Измените перевод или добавьте строку, затем загрузите Excel.`;
   });
   $("glossary-import-xlsx").addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
@@ -123,38 +117,11 @@ export function initGlossaryCollab({ onChange, refreshView }) {
       const language = GLOSSARY_LANGUAGES[target];
       const sourceLanguage = GLOSSARY_LANGUAGES[target === "uk" ? "ru" : "en"];
       const rows = await readGlossaryWorkbook(file, sourceLanguage, language);
-      const current = new Map(getGlossaryRows().map((row) => [String(row.id), row]));
-      const changes = [];
-      for (const [index, row] of rows.entries()) {
-        const line = index + 2;
-        if (!row.source && !row.translation) continue;
-        if (!row.source || row.source.length > 200 || row.translation.length > 200)
-          throw new Error(`Строка ${line}: нужен исходный термин до 200 символов.`);
-        if (!row.translation) {
-          if (row.action === "replace") continue;
-          throw new Error(`Строка ${line}: нужен перевод для нового варианта.`);
-        }
-        if (row.root && (row.root.length > 100 || !/^[\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*(?:[ \u00a0-][\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*){0,3}$/u.test(row.root)))
-          throw new Error(`Строка ${line}: проверьте корень.`);
-        if (!["replace", "add", "new"].includes(row.action)) throw new Error(`Строка ${line}: action должен быть replace, add или new.`);
-        if (row.action === "new") {
-          changes.push({ mode: "new", rowId: 0, language, sourceTerm: row.source, value: row.translation, root: row.root || null });
-          continue;
-        }
-        const id = Number(row.id);
-        const published = publishedRow(id);
-        if (!Number.isInteger(id) || !published) throw new Error(`Строка ${line}: укажите существующий row_id.`);
-        const actualSource = publishedTerm(published, sourceLanguage);
-        if (row.source !== actualSource) throw new Error(`Строка ${line}: исходный термин не совпадает со строкой ${id}.`);
-        const previous = publishedTerm(published, language);
-        if (row.action === "replace" && row.translation === previous && row.root === (current.get(String(id))?.roots?.[language] ?? "")) continue;
-        changes.push({ mode: row.action, rowId: id, language, sourceTerm: actualSource,
-          previous, value: row.translation, root: row.root || null });
-      }
-      if (changes.length > 1000) throw new Error("За один раз можно импортировать не более 1000 правок.");
+      const currentRoots = new Map(getGlossaryRows().map((row) => [String(row.id), row.roots?.[language] ?? ""]));
+      const { changes, counts } = planGlossaryImport(rows, sharedData, language, sourceLanguage, currentRoots);
       pendingImport = { changes, baseVersion: sharedData.version, target };
       $("glossary-import-summary").textContent = changes.length ?
-        `${rows.length} строк в файле · ${changes.length} изменений для ${target}. Проверьте выбранный язык и опубликуйте их с личным кодом.` :
+        `${rows.length} строк в файле · замен: ${counts.replace}, дополнительных переводов: ${counts.add}, новых терминов: ${counts.new}. Язык: ${target}.` :
         `${rows.length} строк в файле · изменений нет.`;
       $("glossary-import-publish").disabled = !changes.length;
       importPreview.hidden = false;
