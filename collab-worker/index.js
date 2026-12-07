@@ -96,7 +96,9 @@ export function applyTimezoneChange(data, change, actor) {
   const previous = data.overrides[change.language] ?? null;
   data.overrides[change.language] = {
     mode: change.rule.mode, label: change.rule.label, offsetMinutes: change.rule.offsetMinutes,
-    ...(change.rule.mode === "seasonal" ? { zone: change.rule.zone, season: change.rule.season ?? "auto" } : {})
+    ...(change.rule.mode === "seasonal" ? { zone: change.rule.zone, season: change.rule.season ?? "auto",
+      ...(change.rule.winterOffsetMinutes != null ? { winterOffsetMinutes: change.rule.winterOffsetMinutes } : {}),
+      ...(change.rule.summerOffsetMinutes != null ? { summerOffsetMinutes: change.rule.summerOffsetMinutes } : {}) } : {})
   };
   data.version += 1;
   data.updatedAt = new Date().toISOString();
@@ -144,7 +146,16 @@ export default {
     }
     if (request.method === "GET" && url.pathname === "/v1/timezones") {
       const row = await env.DB.prepare("SELECT rules_json FROM timezone_revisions ORDER BY version DESC LIMIT 1").first();
-      return row ? response(JSON.parse(row.rules_json), 200, origin) : response({ error: "Таблица GMT не загружена." }, 503, origin);
+      if (!row) return response({ error: "Таблица GMT не загружена." }, 503, origin);
+      const revisions = await env.DB.prepare("SELECT actor_id, changed_at, change_json FROM timezone_revisions ORDER BY version DESC").all();
+      const lastEditors = {};
+      for (const revision of revisions.results ?? []) {
+        let change;
+        try { change = JSON.parse(revision.change_json); } catch { continue; }
+        if (change?.language in LANGUAGE_PROFILES && !lastEditors[change.language])
+          lastEditors[change.language] = { actor: revision.actor_id, changedAt: revision.changed_at };
+      }
+      return response({ ...JSON.parse(row.rules_json), lastEditors }, 200, origin);
     }
     if (request.method !== "POST" || !["/v1/changes", "/v1/timezone-changes", "/v1/bulk-changes"].includes(url.pathname))
       return response({ error: "Маршрут не найден." }, 404, origin);

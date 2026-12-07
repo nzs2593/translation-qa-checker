@@ -687,6 +687,15 @@ select:focus, input:focus, button:focus-visible, textarea:focus-visible { outlin
 .gmt-season-buttons { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid #d6e0ed; border-radius: 8px; background: #f3f6fb; white-space: nowrap; }
 .gmt-season-buttons button { padding: 5px 8px; border: 0; border-radius: 5px; background: transparent; color: #50627a; font: 600 11px "Segoe UI", Arial, sans-serif; cursor: pointer; }
 .gmt-season-buttons button[aria-pressed="true"] { background: #1d5bc0; color: #fff; box-shadow: 0 1px 3px rgba(28, 63, 117, .2); }
+.gmt-custom-offsets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
+.gmt-custom-offsets label { display: inline-flex; align-items: center; gap: 5px; color: #52657e; font-size: 11px; white-space: nowrap; }
+.gmt-custom-offsets input { width: 58px; min-width: 58px; min-height: 28px; padding: 3px 5px; }
+.gmt-table select[data-field="zone"] { margin-bottom: 7px; }
+.gmt-editor { display: block; margin-top: 5px; color: #6a7c92; font-size: 10px; font-weight: 400; }
+.gmt-preview-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 22px; background: #f7f9fc; border-bottom: 1px solid #e2e8ef; font-size: 12px; }
+.gmt-preview-controls label { font-weight: 600; color: #33445a; }
+.gmt-preview-controls input { min-height: 34px; padding: 5px 8px; border: 1px solid #cbd6e3; border-radius: 6px; background: #fff; }
+.gmt-preview-controls span { color: #697b90; }
 .gmt-table select, .gmt-table input { border-color: #d7e0eb; background: #fff; }
 .gmt-examples { gap: 18px; padding: 17px 28px; background: #fbfcfe; }
 .gmt-view .glossary-footer { padding: 13px 28px; }

@@ -44,6 +44,8 @@ export function validTimezoneRule(rule) {
     ["GMT", "UTC", "MSK", "МСК"].includes(rule.label) &&
     Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 &&
     (rule.mode !== "seasonal" || Object.values(TIMEZONE_ZONES).includes(rule.zone) &&
+      [rule.winterOffsetMinutes, rule.summerOffsetMinutes].every((value) => value == null ||
+        Number.isInteger(value) && value >= -720 && value <= 840) &&
       (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) &&
     !(["MSK", "МСК"].includes(rule.label) && rule.offsetMinutes !== 180));
 }
@@ -68,7 +70,9 @@ export function getTimezoneRule(code) {
 export function updateTimezoneRule(code, rule, storage = browserStorage()) {
   if (!(code in DEFAULTS) || !validTimezoneRule(rule)) return false;
   const next = { ...edits, [code]: { mode: rule.mode, label: rule.label, offsetMinutes: rule.offsetMinutes,
-    ...(rule.mode === "seasonal" ? { zone: rule.zone, season: rule.season ?? "auto" } : {}) } };
+    ...(rule.mode === "seasonal" ? { zone: rule.zone, season: rule.season ?? "auto",
+      ...(rule.winterOffsetMinutes != null ? { winterOffsetMinutes: rule.winterOffsetMinutes } : {}),
+      ...(rule.summerOffsetMinutes != null ? { summerOffsetMinutes: rule.summerOffsetMinutes } : {}) } : {}) } };
   try { storage?.setItem(STORAGE_KEY, JSON.stringify(next)); edits = next; return true; }
   catch { return false; }
 }
@@ -94,6 +98,8 @@ export function seasonalOffsetMinutes(zone, utcMillis) {
 export function selectedSeasonOffsetMinutes(rule, utcMillis) {
   if (!Number.isFinite(utcMillis)) return null;
   if (!rule?.season || rule.season === "auto") return seasonalOffsetMinutes(rule.zone, utcMillis);
+  const manual = rule.season === "summer" ? rule.summerOffsetMinutes : rule.winterOffsetMinutes;
+  if (Number.isInteger(manual)) return manual;
   const year = new Date(utcMillis).getUTCFullYear();
   return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? 6 : 0, 15, 12));
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { applyBulkChanges, applyChange, applyTimezoneChange, codeHash } from "../collab-worker/index.js";
+import { expectedTimezone, selectedSeasonOffsetMinutes } from "../src/timezone-rules.js";
 
 const base = { schema: "checkform-shared-glossary-v1", version: 1, updatedAt: null,
   overrides: {}, rootOverrides: {}, customRows: [] };
@@ -43,6 +44,14 @@ assert.equal(manualSummer.data.overrides.da.season, "summer");
 const spanishSeason = applyTimezoneChange(structuredClone(timezones), { language: "es", baseVersion: 1,
   rule: { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Madrid", season: "auto" } }, "zakharov.n");
 assert.equal(spanishSeason.data.overrides.es.zone, "Europe/Madrid");
+const customUzbekSeason = applyTimezoneChange(structuredClone(timezones), { language: "uz-Latn", baseVersion: 1,
+  rule: { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Asia/Tashkent", season: "summer",
+    winterOffsetMinutes: 240, summerOffsetMinutes: 300 } }, "sitnikova.r");
+assert.equal(customUzbekSeason.audit.actor, "sitnikova.r");
+assert.equal(customUzbekSeason.data.overrides["uz-Latn"].winterOffsetMinutes, 240);
+assert.equal(selectedSeasonOffsetMinutes(customUzbekSeason.data.overrides["uz-Latn"], Date.UTC(2026, 0, 15)), 300);
+assert.equal(expectedTimezone({ ...customUzbekSeason.data.overrides["uz-Latn"], season: "winter" },
+  { name: "GMT", offsetMinutes: 0 }, Date.UTC(2026, 6, 15)).offsetMinutes, 240);
 assert.throws(() => applyTimezoneChange(structuredClone(timezones), { language: "da", baseVersion: 1,
   rule: { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Copenhagen", season: "spring" } }, "zakharov.n"), /Некорректное/u);
 assert.throws(() => applyTimezoneChange(structuredClone(changedTimezone.data), timezoneEdit, "sitnikova.r"), /обновлена/u);

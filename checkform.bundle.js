@@ -235,7 +235,7 @@
     return SOURCE_LANGUAGE[targetLanguage2] ?? "en";
   }
   function validTimezoneRule(rule) {
-    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || Object.values(TIMEZONE_ZONES).includes(rule.zone) && (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
+    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || Object.values(TIMEZONE_ZONES).includes(rule.zone) && [rule.winterOffsetMinutes, rule.summerOffsetMinutes].every((value) => value == null || Number.isInteger(value) && value >= -720 && value <= 840) && (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
   }
   function loadTimezoneRules(storage = browserStorage()) {
     try {
@@ -270,6 +270,8 @@
   function selectedSeasonOffsetMinutes(rule, utcMillis) {
     if (!Number.isFinite(utcMillis)) return null;
     if (!rule?.season || rule.season === "auto") return seasonalOffsetMinutes(rule.zone, utcMillis);
+    const manual = rule.season === "summer" ? rule.summerOffsetMinutes : rule.winterOffsetMinutes;
+    if (Number.isInteger(manual)) return manual;
     const year = new Date(utcMillis).getUTCFullYear();
     return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? 6 : 0, 15, 12));
   }
@@ -1497,11 +1499,11 @@
       sourcePlaceholder: "Paste the source text here or drop a file\u2026",
       targetPlaceholder: "Paste the translation here\u2026",
       dropOriginal: "Drop Original file here",
-      dropGoal: "Drop Goal file here",
+      dropGoal: "Drop Target file here",
       openFile: "Open file",
       chooseProfile: "Choose a profile or use Auto-detect. The selected profile controls date formats, punctuation and numeric conventions.",
-      dropGoalCopy: "Drop the Goal file here or use Open file. It will appear in Target Review.",
-      waitingForGoal: "Waiting for goal text",
+      dropGoalCopy: "Drop the Target file here or use Open file. It will appear in Target Review.",
+      waitingForGoal: "Waiting for target text",
       manualProfile: "Manual profile",
       detected: "Detected",
       supportedProfiles: "Supported profiles",
@@ -1542,7 +1544,7 @@
       gmtRule: "Target rule",
       gmtMarker: "Marker",
       gmtOffset: "Offset from GMT (hours)",
-      gmtExample: "Example from 20:59 GMT",
+      gmtExample: "Conversion preview",
       gmtInherit: "Keep source zone",
       gmtEquivalent: "Equivalent moment (any marker)",
       gmtFixed: "Fixed marker and offset",
@@ -1571,11 +1573,11 @@
       glossaryRootReset: "Restore suggested root",
       glossarySearch: "Search terms or translations\u2026",
       glossaryFrom: "Source term",
-      glossaryTo: "Goal term",
+      glossaryTo: "Target term",
       glossaryNotes: "Notes",
       glossaryAdd: "Add term",
       glossaryAddSource: "New source term",
-      glossaryAddTarget: "New goal term",
+      glossaryAddTarget: "New target term",
       glossarySaved: "Saved in this browser",
       glossarySaveError: "Could not save changes in this browser",
       glossaryRows: "{count} entries",
@@ -1606,11 +1608,11 @@
       interfaceLanguage: "Interface language",
       autoDetect: "Auto-detect",
       sourceFileReceived: "Source file received \xB7 waiting for the other file",
-      targetFileReceived: "Goal file received \xB7 waiting for the other file",
+      targetFileReceived: "Target file received \xB7 waiting for the other file",
       bothFilesLoaded: "Both files loaded",
       fileLoaded: "File loaded",
       sourceFile: "Source file",
-      targetFile: "Goal file"
+      targetFile: "Target file"
     },
     ru: {
       eyebrow: "\u041B\u041E\u041A\u0410\u041B\u042C\u041D\u0410\u042F \xB7 RULE-BASED QA",
@@ -1668,7 +1670,7 @@
       gmtRule: "\u041F\u0440\u0430\u0432\u0438\u043B\u043E \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0430",
       gmtMarker: "\u041C\u0430\u0440\u043A\u0435\u0440",
       gmtOffset: "\u0421\u043C\u0435\u0449\u0435\u043D\u0438\u0435 \u043E\u0442 GMT (\u0447\u0430\u0441\u044B)",
-      gmtExample: "\u041F\u0440\u0438\u043C\u0435\u0440 \u043E\u0442 20:59 GMT",
+      gmtExample: "\u041F\u0440\u0438\u043C\u0435\u0440 \u043F\u0435\u0440\u0435\u0441\u0447\u0451\u0442\u0430",
       gmtInherit: "\u041A\u0430\u043A \u0432 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u0435",
       gmtEquivalent: "\u0422\u043E\u0442 \u0436\u0435 \u043C\u043E\u043C\u0435\u043D\u0442 (\u043B\u044E\u0431\u043E\u0439 \u043C\u0430\u0440\u043A\u0435\u0440)",
       gmtFixed: "\u0417\u0430\u0434\u0430\u043D\u044B \u043C\u0430\u0440\u043A\u0435\u0440 \u0438 \u0441\u043C\u0435\u0449\u0435\u043D\u0438\u0435",
@@ -2644,16 +2646,19 @@
 
   // src/gmt-view.js
   var $3 = (id) => document.getElementById(id);
-  function clockAt(offsetMinutes) {
-    const total = (20 * 60 + 59 + offsetMinutes + 1440) % 1440;
-    return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-  }
   function initGmtView({ getLocale: getLocale2, onChange }) {
     const body = $3("gmt-table-body");
     const status = $3("gmt-status");
     const codeInput = $3("gmt-member-code");
     let api2 = "";
     let sharedData2 = null;
+    const exampleDate2 = $3("gmt-example-date");
+    const exampleTime = $3("gmt-example-time");
+    const exampleUtc = () => Date.parse(`${exampleDate2.value || "2026-10-25"}T${exampleTime.value || "20:59"}:00Z`);
+    const previewAt = (offsetMinutes) => {
+      const date = new Date(exampleUtc() + offsetMinutes * 6e4);
+      return `${String(date.getUTCDate()).padStart(2, "0")}.${String(date.getUTCMonth() + 1).padStart(2, "0")}.${date.getUTCFullYear()} ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+    };
     try {
       codeInput.value = localStorage.getItem("checkform-member-code-v1") ?? "";
     } catch {
@@ -2708,6 +2713,13 @@
         row.dataset.language = code;
         const language = document.createElement("td");
         language.textContent = profileLabel(locale, code, profile.label);
+        const lastEditor = sharedData2?.lastEditors?.[code];
+        if (lastEditor) {
+          const byline = document.createElement("small");
+          byline.className = "gmt-editor";
+          byline.textContent = `\u0418\u0437\u043C\u0435\u043D\u0438\u043B: ${lastEditor.actor} \xB7 ${new Date(lastEditor.changedAt).toLocaleString(locale === "ru" ? "ru-RU" : "en-GB")}`;
+          language.append(byline);
+        }
         const source = document.createElement("td");
         const sourceCode = timezoneSourceLanguage(code);
         source.textContent = profileLabel(locale, sourceCode, LANGUAGE_PROFILES[sourceCode].label);
@@ -2739,9 +2751,19 @@
         offset.setAttribute("aria-label", `${code} \xB7 ${t(locale, "gmtOffset")}`);
         offsetCell.append(offset);
         const seasonCell = document.createElement("td");
+        const group = document.createElement("div");
+        group.className = "gmt-season-buttons";
+        for (const [value, caption] of [["auto", "\u0410\u0432\u0442\u043E"], ["summer", "\u041B\u0435\u0442\u043E"], ["winter", "\u0417\u0438\u043C\u0430"]]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.dataset.season = value;
+          button.textContent = caption;
+          button.setAttribute("aria-pressed", String(rule.mode === "seasonal" && (rule.season ?? "auto") === value));
+          button.title = value === "auto" ? "\u0412\u044B\u0447\u0438\u0441\u043B\u044F\u0442\u044C \u0441\u043C\u0435\u0449\u0435\u043D\u0438\u0435 \u043F\u043E \u0434\u0430\u0442\u0435 \u0438 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u043C\u0443 \u043F\u043E\u044F\u0441\u0443" : `\u041F\u0440\u0438\u043C\u0435\u043D\u044F\u0442\u044C \u0441\u0432\u043E\u0439 ${caption.toLowerCase()} \u0440\u0435\u0436\u0438\u043C`;
+          group.append(button);
+        }
+        seasonCell.append(group);
         if (rule.mode === "seasonal") {
-          const group = document.createElement("div");
-          group.className = "gmt-season-buttons";
           const zone = document.createElement("select");
           zone.dataset.field = "zone";
           zone.setAttribute("aria-label", `${code} \xB7 \u0447\u0430\u0441\u043E\u0432\u043E\u0439 \u043F\u043E\u044F\u0441`);
@@ -2749,28 +2771,38 @@
             if (![...zone.options].some((option) => option.value === zoneName)) zone.add(new Option(zoneName, zoneName));
           }
           zone.value = rule.zone ?? TIMEZONE_ZONES[code];
-          seasonCell.append(zone);
-          for (const [value, caption] of [["auto", "\u0410\u0432\u0442\u043E"], ["summer", "\u041B\u0435\u0442\u043E"], ["winter", "\u0417\u0438\u043C\u0430"]]) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.dataset.season = value;
-            button.textContent = caption;
-            button.setAttribute("aria-pressed", String((rule.season ?? "auto") === value));
-            button.title = value === "auto" ? "\u0421\u0435\u0437\u043E\u043D \u043E\u043F\u0440\u0435\u0434\u0435\u043B\u044F\u0435\u0442\u0441\u044F \u043F\u043E \u0434\u0430\u0442\u0435 \u0432 \u0442\u0435\u043A\u0441\u0442\u0435" : `\u041F\u0440\u0438\u043C\u0435\u043D\u044F\u0442\u044C ${caption.toLowerCase()} \u043A\u043E \u0432\u0441\u0435\u043C \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C\u044B\u043C \u0434\u0430\u0442\u0430\u043C`;
-            group.append(button);
+          seasonCell.prepend(zone);
+          const offsets = document.createElement("div");
+          offsets.className = "gmt-custom-offsets";
+          for (const [season, caption, month] of [["winter", "\u0417\u0438\u043C\u0430", 0], ["summer", "\u041B\u0435\u0442\u043E", 6]]) {
+            const field = document.createElement("label");
+            field.textContent = `${caption} GMT `;
+            const input = document.createElement("input");
+            input.type = "number";
+            input.step = "0.25";
+            input.min = "-12";
+            input.max = "14";
+            input.dataset.field = `${season}Offset`;
+            input.value = String((rule[`${season}OffsetMinutes`] ?? seasonalOffsetMinutes(rule.zone, Date.UTC(2026, month, 15))) / 60);
+            input.setAttribute("aria-label", `${code} \xB7 ${caption.toLowerCase()} \xB7 GMT \u0447\u0430\u0441\u044B`);
+            field.append(input);
+            offsets.append(field);
           }
-          seasonCell.append(group);
-        } else seasonCell.textContent = "\u2014";
+          seasonCell.append(offsets);
+        }
         const example = document.createElement("td");
         example.className = "gmt-example";
-        example.textContent = rule.mode === "seasonal" ? `20:59 GMT \u2192 ${clockAt(selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 0, 15)))} ${formatTimezone("GMT", selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 0, 15)))} (Jan); ${clockAt(selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 6, 15)))} ${formatTimezone("GMT", selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 6, 15)))} (Jul)` : rule.mode === "source" ? "20:59 GMT \u2192 20:59 GMT" : rule.mode === "equivalent" ? "20:59 GMT \u2194 23:59 \u041C\u0421\u041A" : `20:59 GMT \u2192 ${clockAt(rule.offsetMinutes)} ${formatTimezone(rule.label, rule.offsetMinutes)}`;
+        const winter = rule.mode === "seasonal" ? selectedSeasonOffsetMinutes({ ...rule, season: "winter" }, exampleUtc()) : null;
+        const summer = rule.mode === "seasonal" ? selectedSeasonOffsetMinutes({ ...rule, season: "summer" }, exampleUtc()) : null;
+        const sourcePreview = `${previewAt(0)} GMT`;
+        example.textContent = rule.mode === "seasonal" ? `${sourcePreview} \u2192 ${previewAt(selectedSeasonOffsetMinutes(rule, exampleUtc()))} ${formatTimezone("GMT", selectedSeasonOffsetMinutes(rule, exampleUtc()))} \xB7 \u0437\u0438\u043C\u0430 ${formatTimezone("GMT", winter)}, \u043B\u0435\u0442\u043E ${formatTimezone("GMT", summer)}` : rule.mode === "source" ? `${sourcePreview} \u2192 ${sourcePreview}` : rule.mode === "equivalent" ? `${sourcePreview} \u2194 ${previewAt(180)} \u041C\u0421\u041A` : `${sourcePreview} \u2192 ${previewAt(rule.offsetMinutes)} ${formatTimezone(rule.label, rule.offsetMinutes)}`;
         row.append(language, source, modeCell, labelCell, offsetCell, seasonCell, example);
         body.append(row);
       }
     }
     async function saveRow(row, input, requestedSeason = null) {
       const code = row.dataset.language;
-      const mode = row.querySelector('[data-field="mode"]').value;
+      const mode = requestedSeason ? "seasonal" : row.querySelector('[data-field="mode"]').value;
       const label = row.querySelector('[data-field="label"]').value;
       const offset = Number(row.querySelector('[data-field="offset"]').value);
       const next = {
@@ -2779,10 +2811,15 @@
         offsetMinutes: mode === "seasonal" ? 0 : ["MSK", "\u041C\u0421\u041A"].includes(label) ? 180 : Math.round(offset * 60),
         ...mode === "seasonal" ? {
           zone: row.querySelector('[data-field="zone"]')?.value ?? getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code],
-          season: requestedSeason ?? getTimezoneRule(code).season ?? "auto"
+          season: requestedSeason ?? getTimezoneRule(code).season ?? "auto",
+          winterOffsetMinutes: Math.round(Number(row.querySelector('[data-field="winterOffset"]')?.value ?? seasonalOffsetMinutes(getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code], Date.UTC(2026, 0, 15)) / 60) * 60),
+          summerOffsetMinutes: Math.round(Number(row.querySelector('[data-field="summerOffset"]')?.value ?? seasonalOffsetMinutes(getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code], Date.UTC(2026, 6, 15)) / 60) * 60)
         } : {}
       };
-      if (!Number.isFinite(offset) || mode === "fixed" && !["MSK", "\u041C\u0421\u041A"].includes(label) && Math.abs(offset * 60 - next.offsetMinutes) > 1e-3) {
+      if (!Number.isFinite(offset) || mode === "fixed" && !["MSK", "\u041C\u0421\u041A"].includes(label) && Math.abs(offset * 60 - next.offsetMinutes) > 1e-3 || mode === "seasonal" && ["winterOffset", "summerOffset"].some((field) => {
+        const value = row.querySelector(`[data-field="${field}"]`)?.value;
+        return value != null && (!Number.isFinite(Number(value)) || Math.abs(Number(value) * 60 - Math.round(Number(value) * 60)) > 1e-3);
+      })) {
         status.textContent = t(getLocale2(), "gmtSaveError");
         refresh();
         return;
@@ -2826,6 +2863,8 @@
       const row = button?.closest("tr[data-language]");
       if (row && button.getAttribute("aria-pressed") !== "true") void saveRow(row, button, button.dataset.season);
     });
+    exampleDate2.addEventListener("change", refresh);
+    exampleTime.addEventListener("change", refresh);
     refresh();
     refreshShared();
     return { refresh, refreshShared };

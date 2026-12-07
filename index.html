@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CHECKform</title>
-    <link rel="stylesheet" href="styles.css?v=2.22" />
+    <link rel="stylesheet" href="styles.css?v=2.24" />
   </head>
   <body>
     <main class="app-shell">
@@ -84,15 +84,15 @@
             <div class="language-body">
               <div class="language-copy">
                 <p id="profile-copy">Choose a profile or use Auto-detect. The selected profile controls date formats, punctuation and numeric conventions.</p>
-                <p class="drop-copy" id="goal-drop-copy">Drop the Goal file here or use Open file. It will appear in Target Review.</p>
-                <p class="language-status" id="language-state">Waiting for goal text</p>
+                <p class="drop-copy" id="goal-drop-copy">Drop the Target file here or use Open file. It will appear in Target Review.</p>
+                <p class="language-status" id="language-state">Waiting for target text</p>
                 <div class="profile-summary">
                   <span id="supported-profiles">Supported profiles</span>
                   <strong id="profiles-count">11 language profiles</strong>
                 </div>
               </div>
             </div>
-            <div class="drop-hint" id="goal-drop-hint">Drop Goal file here</div>
+            <div class="drop-hint" id="goal-drop-hint">Drop Target file here</div>
           </article>
         </div>
 
@@ -154,12 +154,12 @@
         <form id="glossary-add-form" class="glossary-add-form">
           <span class="glossary-local-label">Личный черновик · только на этом устройстве</span>
           <input id="glossary-add-source" required placeholder="New source term" />
-          <input id="glossary-add-target" placeholder="New goal term" />
+          <input id="glossary-add-target" placeholder="New target term" />
           <button type="submit" id="glossary-add-button">Add term</button>
         </form>
         <div class="glossary-browser"><nav id="glossary-tree" class="glossary-tree" aria-label="Древо исходных терминов"></nav><div class="glossary-table-scroll">
           <table class="glossary-table">
-            <thead><tr><th>#</th><th id="glossary-from-heading">Source term</th><th id="glossary-to-heading">Goal term</th><th id="glossary-notes-heading">Notes</th><th>Правка</th></tr></thead>
+            <thead><tr><th>#</th><th id="glossary-from-heading">Source term</th><th id="glossary-to-heading">Target term</th><th id="glossary-notes-heading">Notes</th><th>Правка</th></tr></thead>
             <tbody id="glossary-table-body"></tbody>
           </table>
         </div></div>
@@ -194,10 +194,11 @@
           </div>
         </div>
         <p id="gmt-note" class="gmt-note">A language is not a time zone. Unconfirmed locales inherit the source marker; edit a row when the project's market rule is known. English is the usual source; Ukrainian normally uses Russian as source.</p>
+        <div class="gmt-preview-controls"><label for="gmt-example-date">Дата примера (GMT)</label><input id="gmt-example-date" type="date" value="2026-10-25" /><label for="gmt-example-time">Время примера (GMT)</label><input id="gmt-example-time" type="time" value="20:59" /><span>Пример пересчитывается сразу, включая дату.</span></div>
         <div class="gmt-access"><label for="gmt-member-code">Личный код для изменения общей таблицы GMT</label><input id="gmt-member-code" type="password" autocomplete="off" placeholder="Код участника" /><span>Тот же код, что и для глоссария.</span></div>
         <div class="glossary-table-scroll">
           <table class="gmt-table">
-            <thead><tr><th id="gmt-language-heading">Target language</th><th id="gmt-source-heading">Usual source</th><th id="gmt-rule-heading">Rule</th><th id="gmt-marker-heading">Marker</th><th id="gmt-offset-heading">Offset from GMT (hours)</th><th>Сезон</th><th id="gmt-example-heading">Example from 20:59 GMT</th></tr></thead>
+            <thead><tr><th id="gmt-language-heading">Target language</th><th id="gmt-source-heading">Usual source</th><th id="gmt-rule-heading">Rule</th><th id="gmt-marker-heading">Marker</th><th id="gmt-offset-heading">Offset from GMT (hours)</th><th>Сезон</th><th id="gmt-example-heading">Пример пересчёта</th></tr></thead>
             <tbody id="gmt-table-body"></tbody>
           </table>
         </div>
@@ -251,6 +252,6 @@
         </table>
       </div>
     </dialog>
-    <script defer src="checkform.bundle.js?v=2.24"></script>
+    <script defer src="checkform.bundle.js?v=2.26"></script>
   </body>
 </html>
