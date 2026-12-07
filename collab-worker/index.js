@@ -96,7 +96,7 @@ export function applyTimezoneChange(data, change, actor) {
   const previous = data.overrides[change.language] ?? null;
   data.overrides[change.language] = {
     mode: change.rule.mode, label: change.rule.label, offsetMinutes: change.rule.offsetMinutes,
-    ...(change.rule.mode === "seasonal" ? { zone: change.rule.zone } : {})
+    ...(change.rule.mode === "seasonal" ? { zone: change.rule.zone, season: change.rule.season ?? "auto" } : {})
   };
   data.version += 1;
   data.updatedAt = new Date().toISOString();

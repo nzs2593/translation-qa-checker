@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CHECKform</title>
-    <link rel="stylesheet" href="styles.css?v=2.21" />
+    <link rel="stylesheet" href="styles.css?v=2.22" />
   </head>
   <body>
     <main class="app-shell">
@@ -139,6 +139,7 @@
             <p id="glossary-intro">Find a term, review its translation and publish a change for the team.</p>
           </div>
           <div class="glossary-tools">
+            <a class="glossary-guide-link" href="guide.html" target="_blank" rel="noopener noreferrer">Как работать со словарём ↗</a>
             <label id="glossary-language-label" for="glossary-language">Goal language</label>
             <select id="glossary-language"></select>
           </div>
@@ -147,6 +148,7 @@
           <input id="glossary-search" type="search" placeholder="Search terms or translations…" autocomplete="off" />
           <span id="glossary-source-rule"></span>
           <span id="glossary-count"></span>
+          <label class="glossary-sort-label" for="glossary-sort">Сортировка <select id="glossary-sort"><option value="id">По номеру</option><option value="source">Оригинал: А–Я</option><option value="source-desc">Оригинал: Я–А</option><option value="target">Перевод: А–Я</option></select></label>
           <div class="glossary-excel-actions"><button type="button" id="glossary-export-xlsx" title="Выгрузить выбранный язык в Excel">↓ Excel</button><label for="glossary-import-xlsx" title="Загрузить изменения для выбранного языка из Excel">↑ Excel</label><input id="glossary-import-xlsx" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden /></div>
         </div>
         <form id="glossary-add-form" class="glossary-add-form">
@@ -155,13 +157,13 @@
           <input id="glossary-add-target" placeholder="New goal term" />
           <button type="submit" id="glossary-add-button">Add term</button>
         </form>
-        <div class="glossary-table-scroll">
+        <div class="glossary-browser"><nav id="glossary-tree" class="glossary-tree" aria-label="Древо исходных терминов"></nav><div class="glossary-table-scroll">
           <table class="glossary-table">
             <thead><tr><th>#</th><th id="glossary-from-heading">Source term</th><th id="glossary-to-heading">Goal term</th><th id="glossary-notes-heading">Notes</th><th>Правка</th></tr></thead>
             <tbody id="glossary-table-body"></tbody>
           </table>
-        </div>
-        <div class="glossary-footer"><span id="glossary-status" role="status"></span><button type="button" id="glossary-show-more" hidden>Show more</button></div>
+        </div></div>
+        <div class="glossary-footer"><span id="glossary-status" role="status"></span></div>
         <section class="glossary-collab" aria-label="Совместная работа со словарём">
           <div class="glossary-collab-head"><div><span class="glossary-eyebrow">КОМАНДНЫЙ СЛОВАРЬ</span><h3>Правка термина</h3><p>Выберите термин в таблице, чтобы добавить перевод или заменить существующий.</p></div></div>
           <button type="button" id="glossary-new-shared">+ Новый термин</button>
@@ -195,7 +197,7 @@
         <div class="gmt-access"><label for="gmt-member-code">Личный код для изменения общей таблицы GMT</label><input id="gmt-member-code" type="password" autocomplete="off" placeholder="Код участника" /><span>Тот же код, что и для глоссария.</span></div>
         <div class="glossary-table-scroll">
           <table class="gmt-table">
-            <thead><tr><th id="gmt-language-heading">Goal language</th><th id="gmt-source-heading">Usual source</th><th id="gmt-rule-heading">Rule</th><th id="gmt-marker-heading">Marker</th><th id="gmt-offset-heading">Offset from GMT (hours)</th><th id="gmt-example-heading">Example from 20:59 GMT</th></tr></thead>
+            <thead><tr><th id="gmt-language-heading">Goal language</th><th id="gmt-source-heading">Usual source</th><th id="gmt-rule-heading">Rule</th><th id="gmt-marker-heading">Marker</th><th id="gmt-offset-heading">Offset from GMT (hours)</th><th>Сезон</th><th id="gmt-example-heading">Example from 20:59 GMT</th></tr></thead>
             <tbody id="gmt-table-body"></tbody>
           </table>
         </div>
@@ -213,6 +215,7 @@
             <h2 id="language-rules-title">Language rules</h2>
             <p id="language-rules-intro">These examples come from the supplied style guides and the same profiles used by CHECKform's checks.</p>
           </div>
+          <a class="glossary-guide-link" href="guide.html" target="_blank" rel="noopener noreferrer">Как обновлять правила ↗</a>
         </div>
         <p class="gmt-note" id="language-rules-note">Examples show default short-date, number, money and punctuation conventions. Market and text-type exceptions are noted below; review ambiguous cases manually.</p>
         <div class="glossary-table-scroll">
@@ -248,6 +251,6 @@
         </table>
       </div>
     </dialog>
-    <script defer src="checkform.bundle.js?v=2.22"></script>
+    <script defer src="checkform.bundle.js?v=2.23"></script>
   </body>
 </html>

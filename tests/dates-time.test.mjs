@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { checkDatesAndTime, parseTemporal, parseTemporals } from "../src/dates-time.js";
 import { getProfile } from "../src/profiles.js";
-import { getTimezoneRule, setSharedTimezoneRules } from "../src/timezone-rules.js";
+import { getTimezoneRule, selectedSeasonOffsetMinutes, setSharedTimezoneRules } from "../src/timezone-rules.js";
 import { issueDescription } from "../src/i18n.js";
 
 const profile = { dateOrder: "YMD", language: "en" };
@@ -70,6 +70,16 @@ for (const [code, sourceDate, expectedOffset, expectedClock] of [
   assert.equal(checkDatesAndTime(`${sourceClock} on ${date}`, `${expected} GMT+${expectedOffset === 1 ? 2 : 1} on ${targetDate}`, options)[0].error_type, "TIMEZONE_OFFSET_MISMATCH");
 }
 const danishOptions = { sourceProfile: english, targetProfile: getProfile("da"), targetTimezoneRule: getTimezoneRule("da") };
+const danishWinter = { ...getTimezoneRule("da"), season: "winter" };
+const danishSummer = { ...getTimezoneRule("da"), season: "summer" };
+assert.equal(selectedSeasonOffsetMinutes(danishWinter, Date.UTC(2026, 6, 15)), 60);
+assert.equal(selectedSeasonOffsetMinutes(danishSummer, Date.UTC(2026, 0, 15)), 120);
+assert.deepEqual(checkDatesAndTime("20:59 GMT on 15/01/2026", "22:59 GMT+2 on 15/01/2026", {
+  sourceProfile: english, targetProfile: getProfile("da"), targetTimezoneRule: danishSummer
+}), []);
+assert.equal(checkDatesAndTime("20:59 GMT on 15/01/2026", "21:59 GMT+1 on 15/01/2026", {
+  sourceProfile: english, targetProfile: getProfile("da"), targetTimezoneRule: danishSummer
+})[0].error_type, "TIMEZONE_OFFSET_MISMATCH");
 assert.deepEqual(checkDatesAndTime("23:30 GMT on 15/01/2026", "00:30 GMT+1 on 16/01/2026", danishOptions), []);
 assert.equal(checkDatesAndTime("23:30 GMT on 15/01/2026", "00:30 GMT+1 on 15/01/2026", danishOptions)[0].error_type, "DATE_MISMATCH");
 assert.deepEqual(checkDatesAndTime("20:59 GMT on 12/10/2026", "17:59 GMT-3 del 12/10/2026", { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: arRule }), []);

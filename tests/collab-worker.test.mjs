@@ -37,6 +37,11 @@ const changedTimezone = applyTimezoneChange(structuredClone(timezones), timezone
 assert.equal(changedTimezone.data.version, 2);
 assert.equal(changedTimezone.data.overrides.az.offsetMinutes, 240);
 assert.equal(changedTimezone.audit.actor, "zakharov.n");
+const manualSummer = applyTimezoneChange(structuredClone(timezones), { language: "da", baseVersion: 1,
+  rule: { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Copenhagen", season: "summer" } }, "zakharov.n");
+assert.equal(manualSummer.data.overrides.da.season, "summer");
+assert.throws(() => applyTimezoneChange(structuredClone(timezones), { language: "da", baseVersion: 1,
+  rule: { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Copenhagen", season: "spring" } }, "zakharov.n"), /Некорректное/u);
 assert.throws(() => applyTimezoneChange(structuredClone(changedTimezone.data), timezoneEdit, "sitnikova.r"), /обновлена/u);
 assert.throws(() => applyTimezoneChange(structuredClone(timezones), { ...timezoneEdit, rule: { ...timezoneEdit.rule, offsetMinutes: 900 } }, "zakharov.n"), /Некорректное/u);
 const batch = applyBulkChanges(structuredClone(base), { baseVersion: 1, changes: [replace,

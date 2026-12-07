@@ -38,7 +38,8 @@ export function validTimezoneRule(rule) {
   return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) &&
     ["GMT", "UTC", "MSK", "МСК"].includes(rule.label) &&
     Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 &&
-    (rule.mode !== "seasonal" || ["Europe/Copenhagen", "Europe/Kyiv"].includes(rule.zone)) &&
+    (rule.mode !== "seasonal" || ["Europe/Copenhagen", "Europe/Kyiv"].includes(rule.zone) &&
+      (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) &&
     !(["MSK", "МСК"].includes(rule.label) && rule.offsetMinutes !== 180));
 }
 
@@ -62,7 +63,7 @@ export function getTimezoneRule(code) {
 export function updateTimezoneRule(code, rule, storage = browserStorage()) {
   if (!(code in DEFAULTS) || !validTimezoneRule(rule)) return false;
   const next = { ...edits, [code]: { mode: rule.mode, label: rule.label, offsetMinutes: rule.offsetMinutes,
-    ...(rule.mode === "seasonal" ? { zone: rule.zone } : {}) } };
+    ...(rule.mode === "seasonal" ? { zone: rule.zone, season: rule.season ?? "auto" } : {}) } };
   try { storage?.setItem(STORAGE_KEY, JSON.stringify(next)); edits = next; return true; }
   catch { return false; }
 }
@@ -85,9 +86,16 @@ export function seasonalOffsetMinutes(zone, utcMillis) {
   return (match[1] === "-" ? -1 : 1) * (Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0));
 }
 
+export function selectedSeasonOffsetMinutes(rule, utcMillis) {
+  if (!Number.isFinite(utcMillis)) return null;
+  if (!rule?.season || rule.season === "auto") return seasonalOffsetMinutes(rule.zone, utcMillis);
+  const year = new Date(utcMillis).getUTCFullYear();
+  return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? 6 : 0, 15, 12));
+}
+
 export function expectedTimezone(rule, sourceTimezone, utcMillis = null) {
   return rule?.mode === "fixed" ? { label: rule.label, offsetMinutes: rule.offsetMinutes }
     : rule?.mode === "seasonal" && Number.isFinite(utcMillis) ?
-      { label: rule.label, offsetMinutes: seasonalOffsetMinutes(rule.zone, utcMillis) }
+      { label: rule.label, offsetMinutes: selectedSeasonOffsetMinutes(rule, utcMillis) }
     : rule?.mode === "source" && sourceTimezone ? { label: sourceTimezone.name, offsetMinutes: sourceTimezone.offsetMinutes } : null;
 }

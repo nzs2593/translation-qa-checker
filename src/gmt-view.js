@@ -1,5 +1,5 @@
 import { LANGUAGE_PROFILES } from "./profiles.js";
-import { formatTimezone, getTimezoneRule, seasonalOffsetMinutes, setSharedTimezoneRules, timezoneSourceLanguage } from "./timezone-rules.js";
+import { formatTimezone, getTimezoneRule, selectedSeasonOffsetMinutes, setSharedTimezoneRules, timezoneSourceLanguage } from "./timezone-rules.js";
 import { profileLabel, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -76,28 +76,38 @@ export function initGmtView({ getLocale, onChange }) {
       offset.value = String(rule.offsetMinutes / 60);
       offset.disabled = rule.mode !== "fixed" || ["MSK", "МСК"].includes(rule.label);
       offset.setAttribute("aria-label", `${code} · ${t(locale, "gmtOffset")}`); offsetCell.append(offset);
+      const seasonCell = document.createElement("td");
+      if (rule.mode === "seasonal") {
+        const group = document.createElement("div"); group.className = "gmt-season-buttons";
+        for (const [value, caption] of [["auto", "Авто"], ["summer", "Лето"], ["winter", "Зима"]]) {
+          const button = document.createElement("button"); button.type = "button";
+          button.dataset.season = value; button.textContent = caption;
+          button.setAttribute("aria-pressed", String((rule.season ?? "auto") === value));
+          button.title = value === "auto" ? "Сезон определяется по дате в тексте" : `Применять ${caption.toLowerCase()} ко всем проверяемым датам`;
+          group.append(button);
+        }
+        seasonCell.append(group);
+      } else seasonCell.textContent = "—";
       const example = document.createElement("td"); example.className = "gmt-example";
       example.textContent = rule.mode === "seasonal" ?
-        `20:59 GMT → ${clockAt(seasonalOffsetMinutes(rule.zone, Date.UTC(2026, 0, 15)))} ${formatTimezone("GMT", seasonalOffsetMinutes(rule.zone, Date.UTC(2026, 0, 15)))} (Jan); ${clockAt(seasonalOffsetMinutes(rule.zone, Date.UTC(2026, 6, 15)))} ${formatTimezone("GMT", seasonalOffsetMinutes(rule.zone, Date.UTC(2026, 6, 15)))} (Jul)`
+        `20:59 GMT → ${clockAt(selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 0, 15)))} ${formatTimezone("GMT", selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 0, 15)))} (Jan); ${clockAt(selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 6, 15)))} ${formatTimezone("GMT", selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 6, 15)))} (Jul)`
         : rule.mode === "source" ? "20:59 GMT → 20:59 GMT"
         : rule.mode === "equivalent" ? "20:59 GMT ↔ 23:59 МСК"
           : `20:59 GMT → ${clockAt(rule.offsetMinutes)} ${formatTimezone(rule.label, rule.offsetMinutes)}`;
-      row.append(language, source, modeCell, labelCell, offsetCell, example);
+      row.append(language, source, modeCell, labelCell, offsetCell, seasonCell, example);
       body.append(row);
     }
   }
 
-  body.addEventListener("change", async (event) => {
-    const input = event.target.closest("select, input");
-    const row = input?.closest("tr[data-language]");
-    if (!row) return;
+  async function saveRow(row, input, requestedSeason = null) {
     const code = row.dataset.language;
     const mode = row.querySelector('[data-field="mode"]').value;
     const label = row.querySelector('[data-field="label"]').value;
     const offset = Number(row.querySelector('[data-field="offset"]').value);
     const next = {
       mode, label, offsetMinutes: ["MSK", "МСК"].includes(label) ? 180 : Math.round(offset * 60),
-      ...(mode === "seasonal" ? { zone: getTimezoneRule(code).zone ?? (code === "da" ? "Europe/Copenhagen" : "Europe/Kyiv") } : {})
+      ...(mode === "seasonal" ? { zone: getTimezoneRule(code).zone ?? (code === "da" ? "Europe/Copenhagen" : "Europe/Kyiv"),
+        season: requestedSeason ?? getTimezoneRule(code).season ?? "auto" } : {})
     };
     if (!Number.isFinite(offset) || Math.abs(offset * 60 - next.offsetMinutes) > 0.001) {
       status.textContent = t(getLocale(), "gmtSaveError");
@@ -123,6 +133,17 @@ export function initGmtView({ getLocale, onChange }) {
       status.textContent = `Правило GMT опубликовано · версия ${result.version}, автор ${result.actor}.`;
     } catch (error) { status.textContent = error.message; refresh(); }
     finally { input.disabled = false; }
+  }
+
+  body.addEventListener("change", (event) => {
+    const input = event.target.closest("select, input");
+    const row = input?.closest("tr[data-language]");
+    if (row) void saveRow(row, input);
+  });
+  body.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-season]");
+    const row = button?.closest("tr[data-language]");
+    if (row && button.getAttribute("aria-pressed") !== "true") void saveRow(row, button, button.dataset.season);
   });
 
   refresh();

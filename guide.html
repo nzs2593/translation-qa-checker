@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Как работать со словарём · CHECKform</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", Arial, sans-serif; color: #233149; background: #f4f6fa; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #fff; border-bottom: 1px solid #dfe5ed; }
+    .wrap { max-width: 1030px; margin: auto; padding: 0 24px; }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 68px; }
+    .brand { color: #154fa6; font-weight: 800; letter-spacing: -.03em; }
+    a { color: #1558ac; }
+    main { padding: 35px 0 60px; }
+    h1 { margin: 6px 0 9px; font-size: clamp(29px, 4vw, 40px); letter-spacing: -.04em; }
+    .lead { max-width: 690px; margin: 0 0 27px; color: #64748b; line-height: 1.55; }
+    .eyebrow { color: #4a6794; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+    nav { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 27px; }
+    nav a { padding: 9px 13px; border: 1px solid #cdd9e9; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; text-decoration: none; }
+    section { margin: 18px 0; padding: 25px 28px; border: 1px solid #dfe5ed; border-radius: 13px; background: #fff; box-shadow: 0 6px 19px rgba(30, 50, 80, .04); }
+    h2 { margin: 0 0 7px; font-size: 21px; letter-spacing: -.025em; }
+    h3 { margin: 18px 0 5px; font-size: 15px; }
+    p { margin: 7px 0 11px; line-height: 1.55; }
+    ol { margin: 15px 0 0; padding-left: 24px; }
+    li { padding: 0 0 12px 4px; line-height: 1.5; }
+    li::marker { color: #215ec0; font-weight: 700; }
+    .callout { margin-top: 15px; padding: 13px 15px; border-left: 3px solid #2c66be; border-radius: 5px; background: #f0f5ff; line-height: 1.5; }
+    .example { display: inline-block; padding: 2px 6px; border-radius: 5px; background: #edf2f8; font-family: Consolas, monospace; font-size: .9em; }
+    .pill { display: inline-block; margin-bottom: 9px; padding: 4px 8px; border-radius: 5px; background: #e8f0fd; color: #2555a1; font-size: 11px; font-weight: 700; }
+    details { margin-top: 13px; padding: 13px 15px; border: 1px solid #dce5f1; border-radius: 8px; }
+    summary { cursor: pointer; color: #1558ac; font-weight: 700; }
+    code { overflow-wrap: anywhere; }
+    @media (max-width: 620px) { .wrap { padding: 0 15px; } section { padding: 20px; } header .wrap { align-items: flex-start; flex-direction: column; justify-content: center; padding-top: 12px; padding-bottom: 12px; } }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><span class="brand">CHECKform</span><a href="index.html?view=glossary">← Вернуться к словарю</a></div></header>
+  <main class="wrap">
+    <span class="eyebrow">КОРОТКАЯ ИНСТРУКЦИЯ</span>
+    <h1>Словарь и правила: как работать</h1>
+    <p class="lead">Словарь помогает расширению проверять переводы в Crowdin. Здесь можно добавить термин, разрешить второй перевод или изменить правило времени.</p>
+    <nav aria-label="Разделы"><a href="#find">Найти термин</a><a href="#change">Изменить перевод</a><a href="#excel">Через Excel</a><a href="#gmt">GMT</a><a href="#style">Стайлгайд</a></nav>
+
+    <section id="find">
+      <span class="pill">1 · ПОИСК</span><h2>Как найти термин</h2>
+      <ol>
+        <li>Откройте на сайте вкладку <strong>Glossary</strong> и выберите язык перевода.</li>
+        <li>Напишите слово в поиске или раскройте букву в древе слева и нажмите термин. Справа от оригинала увидите перевод и все допустимые варианты.</li>
+        <li>При необходимости измените сортировку над таблицей.</li>
+      </ol>
+      <p class="callout">Обычно мы сверяем перевод с английским оригиналом. Для украинского оригиналом служит русский.</p>
+    </section>
+
+    <section id="change">
+      <span class="pill">2 · ПУБЛИКАЦИЯ</span><h2>Как изменить перевод для всей команды</h2>
+      <ol>
+        <li>Найдите термин и нажмите <strong>Изменить</strong>, если старый перевод неверен, или <strong>+ Вариант</strong>, если нужно разрешить ещё один перевод. Если слова нет, нажмите <strong>+ Новый термин</strong>.</li>
+        <li>В панели правки введите новый перевод. Поле <strong>Корень</strong> заполняйте, если слово может менять окончание. Если не уверены — оставьте его пустым.</li>
+        <li>Введите свой личный код и нажмите <strong>Опубликовать для команды</strong>. После успешной публикации сайт покажет номер версии.</li>
+      </ol>
+      <p class="callout"><strong>Важно:</strong> правка прямо в ячейке таблицы — личный черновик на вашем устройстве. Для всех участников работает публикация через панель с кодом.</p>
+      <p>Например, для <span class="example">2-way</span> переводы <span class="example">2 исхода</span> и <span class="example">два исхода</span> показываются в одной строке.</p>
+    </section>
+
+    <section id="excel">
+      <span class="pill">НЕОБЯЗАТЕЛЬНО</span><h2>Если правок много: Excel</h2>
+      <ol>
+        <li>Выберите язык во вкладке <strong>Glossary</strong> и нажмите <strong>↓ Excel</strong>.</li>
+        <li>В файле измените переводы. Не трогайте номера строк и исходные термины. Для нового допустимого перевода поставьте <span class="example">add</span> в столбце <span class="example">action</span>.</li>
+        <li>Сохраните файл как <span class="example">.xlsx</span>. На сайте выберите тот же язык, нажмите <strong>↑ Excel</strong>, посмотрите число изменений и опубликуйте их с личным кодом.</li>
+      </ol>
+    </section>
+
+    <section id="gmt">
+      <span class="pill">ОБЩЕЕ ПРАВИЛО</span><h2>Как изменить GMT</h2>
+      <p>Во вкладке <strong>GMT</strong> найдите нужный язык, введите личный код и измените его правило. Сайт сохранит его для всей команды; расширение получит обновление автоматически.</p>
+      <p>Для языков с сезонным временем есть кнопки <strong>Авто</strong>, <strong>Лето</strong>, <strong>Зима</strong>. Обычно оставляйте <strong>Авто</strong>: тогда переход определяется по дате текста. Лето и Зима принудительно применяются ко всем датам выбранного языка.</p>
+      <p class="callout">Сейчас сезонный режим предусмотрен для датского и украинского. При проверке время и календарная дата пересчитываются вместе.</p>
+    </section>
+
+    <section id="style">
+      <span class="pill">ПРАВИЛА ЯЗЫКОВ</span><h2>Как мы обновляем стайлгайд</h2>
+      <p>Вкладка <strong>Language rules</strong> показывает текущие правила дат, чисел, валют и пунктуации. Пока это памятка: через неё нельзя опубликовать новое правило.</p>
+      <ol>
+        <li>Запишите язык и точное правило: как <strong>должно быть</strong> и какой вариант считать ошибкой. Укажите исключения, если они есть.</li>
+        <li>Если речь о термине — меняйте его в <strong>Glossary</strong>. Если о часовом поясе — во вкладке <strong>GMT</strong>.</li>
+        <li>Если речь о написании дат, сумм или другой проверке, передайте правило ответственному за CHECKform. Он обновит сайт и выпустит новую версию расширения, когда меняется сама проверка.</li>
+      </ol>
+      <details><summary>Для владельца: где обновляется правило в коде</summary><p>Профили языков — <code>src/profiles.js</code>; примеры в памятке — <code>src/language-rules-view.js</code>; логика проверки — <code>src/engine.js</code> и связанные модули. После изменения проверьте примеры, пересоберите сайт, отправьте обновление в GitHub. Если изменился движок расширения, соберите и опубликуйте новую версию в Chrome Web Store.</p></details>
+    </section>
+  </main>
+</body>
+</html>

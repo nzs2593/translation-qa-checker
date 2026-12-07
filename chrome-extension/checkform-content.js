@@ -219,7 +219,7 @@
     }
   }
   function validTimezoneRule(rule) {
-    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || ["Europe/Copenhagen", "Europe/Kyiv"].includes(rule.zone)) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
+    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || ["Europe/Copenhagen", "Europe/Kyiv"].includes(rule.zone) && (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
   }
   function loadTimezoneRules(storage = browserStorage()) {
     try {
@@ -251,8 +251,14 @@
     if (!match) return null;
     return (match[1] === "-" ? -1 : 1) * (Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0));
   }
+  function selectedSeasonOffsetMinutes(rule, utcMillis) {
+    if (!Number.isFinite(utcMillis)) return null;
+    if (!rule?.season || rule.season === "auto") return seasonalOffsetMinutes(rule.zone, utcMillis);
+    const year = new Date(utcMillis).getUTCFullYear();
+    return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? 6 : 0, 15, 12));
+  }
   function expectedTimezone(rule, sourceTimezone, utcMillis = null) {
-    return rule?.mode === "fixed" ? { label: rule.label, offsetMinutes: rule.offsetMinutes } : rule?.mode === "seasonal" && Number.isFinite(utcMillis) ? { label: rule.label, offsetMinutes: seasonalOffsetMinutes(rule.zone, utcMillis) } : rule?.mode === "source" && sourceTimezone ? { label: sourceTimezone.name, offsetMinutes: sourceTimezone.offsetMinutes } : null;
+    return rule?.mode === "fixed" ? { label: rule.label, offsetMinutes: rule.offsetMinutes } : rule?.mode === "seasonal" && Number.isFinite(utcMillis) ? { label: rule.label, offsetMinutes: selectedSeasonOffsetMinutes(rule, utcMillis) } : rule?.mode === "source" && sourceTimezone ? { label: sourceTimezone.name, offsetMinutes: sourceTimezone.offsetMinutes } : null;
   }
 
   // src/dates-time.js?v=2.1

@@ -222,7 +222,7 @@
     return SOURCE_LANGUAGE[targetLanguage2] ?? "en";
   }
   function validTimezoneRule(rule) {
-    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || ["Europe/Copenhagen", "Europe/Kyiv"].includes(rule.zone)) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
+    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || ["Europe/Copenhagen", "Europe/Kyiv"].includes(rule.zone) && (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
   }
   function loadTimezoneRules(storage = browserStorage()) {
     try {
@@ -254,8 +254,14 @@
     if (!match) return null;
     return (match[1] === "-" ? -1 : 1) * (Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0));
   }
+  function selectedSeasonOffsetMinutes(rule, utcMillis) {
+    if (!Number.isFinite(utcMillis)) return null;
+    if (!rule?.season || rule.season === "auto") return seasonalOffsetMinutes(rule.zone, utcMillis);
+    const year = new Date(utcMillis).getUTCFullYear();
+    return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? 6 : 0, 15, 12));
+  }
   function expectedTimezone(rule, sourceTimezone, utcMillis = null) {
-    return rule?.mode === "fixed" ? { label: rule.label, offsetMinutes: rule.offsetMinutes } : rule?.mode === "seasonal" && Number.isFinite(utcMillis) ? { label: rule.label, offsetMinutes: seasonalOffsetMinutes(rule.zone, utcMillis) } : rule?.mode === "source" && sourceTimezone ? { label: sourceTimezone.name, offsetMinutes: sourceTimezone.offsetMinutes } : null;
+    return rule?.mode === "fixed" ? { label: rule.label, offsetMinutes: rule.offsetMinutes } : rule?.mode === "seasonal" && Number.isFinite(utcMillis) ? { label: rule.label, offsetMinutes: selectedSeasonOffsetMinutes(rule, utcMillis) } : rule?.mode === "source" && sourceTimezone ? { label: sourceTimezone.name, offsetMinutes: sourceTimezone.offsetMinutes } : null;
   }
 
   // src/dates-time.js?v=2.1
@@ -1529,9 +1535,6 @@
     persist(storage);
     return row;
   }
-  function glossaryEntryCount() {
-    return GLOSSARY_DEFAULTS.length + (sharedGlossary2.customRows?.length ?? 0) + customRows2.length;
-  }
   var ACCEPTED_VARIANTS2 = Object.freeze({
     199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
     318: { "es-AR": ["cantidad"] },
@@ -1857,14 +1860,13 @@
 
   // src/glossary-view.js
   var $ = (id) => document.getElementById(id);
-  var PAGE_SIZE = 60;
   function initGlossaryView({ getLocale: getLocale2, getGoalLanguage, onChange }) {
     const languageSelect = $("glossary-language");
     const search = $("glossary-search");
+    const sortSelect = $("glossary-sort");
+    const tree = $("glossary-tree");
     const tableBody = $("glossary-table-body");
     const status = $("glossary-status");
-    const more = $("glossary-show-more");
-    let visibleCount = PAGE_SIZE;
     let manuallySelected = false;
     let focusedRowId = null;
     let saveTimer;
@@ -1897,7 +1899,6 @@
       $("glossary-add-source").placeholder = t(locale, "glossaryAddSource");
       $("glossary-add-target").placeholder = t(locale, "glossaryAddTarget");
       $("glossary-add-button").textContent = t(locale, "glossaryAdd");
-      more.textContent = t(locale, "glossaryShowMore");
       $("glossary-source-rule").textContent = t(locale, "glossarySourceRule", { language: profileLabel(locale, source, LANGUAGE_PROFILES[source].label) });
     }
     function makeInput(row, language, placeholder) {
@@ -1946,14 +1947,29 @@
       const query = search.value.trim().toLocaleLowerCase();
       const sourceCode = GLOSSARY_LANGUAGES2[source];
       const targetCode = GLOSSARY_LANGUAGES2[target];
-      const matching = getGlossaryRows2().filter((row) => {
-        const sourceTerm = row.terms[sourceCode] ?? "";
-        const targetTerm = row.terms[targetCode] ?? "";
-        return (sourceTerm || targetTerm) && (!query || `${sourceTerm} ${targetTerm} ${row.roots?.[sourceCode] ?? ""} ${row.roots?.[targetCode] ?? ""}`.toLocaleLowerCase().includes(query));
+      const allRows = getGlossaryRows2();
+      const groups = /* @__PURE__ */ new Map();
+      for (const row of allRows) {
+        const sourceTerm2 = row.terms[sourceCode] ?? "";
+        if (!sourceTerm2 && !row.terms[targetCode]) continue;
+        const key = sourceTerm2 || `#${row.id}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(row);
+      }
+      const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+      const matching = [...groups.values()].filter((group) => !query || group.some((row) => `${row.terms[sourceCode] ?? ""} ${row.terms[targetCode] ?? ""} ${row.roots?.[sourceCode] ?? ""} ${row.roots?.[targetCode] ?? ""}`.toLocaleLowerCase().includes(query)));
+      const sourceTerm = (group) => group[0].terms[sourceCode] ?? "";
+      const targetTerm = (group) => group.find((row) => row.terms[targetCode])?.terms[targetCode] ?? "";
+      matching.sort((a, b) => {
+        const byId = (Number(a[0].id) || Number.MAX_SAFE_INTEGER) - (Number(b[0].id) || Number.MAX_SAFE_INTEGER);
+        if (sortSelect.value === "source") return collator.compare(sourceTerm(a), sourceTerm(b)) || byId;
+        if (sortSelect.value === "source-desc") return collator.compare(sourceTerm(b), sourceTerm(a)) || byId;
+        if (sortSelect.value === "target") return collator.compare(targetTerm(a), targetTerm(b)) || byId;
+        return byId;
       });
       $("glossary-count").textContent = t(locale, "glossaryRows", { count: String(matching.length) });
-      more.hidden = matching.length <= visibleCount;
       tableBody.replaceChildren();
+      tree.replaceChildren();
       if (!matching.length) {
         const tr = document.createElement("tr");
         const td = document.createElement("td");
@@ -1965,39 +1981,94 @@
         return;
       }
       const fragment = document.createDocumentFragment();
-      for (const row of matching.slice(0, visibleCount)) {
+      for (const [groupIndex, group] of matching.entries()) {
+        const row = group[0];
         const tr = document.createElement("tr");
-        if (String(row.id) === focusedRowId) tr.classList.add("glossary-linked-row");
+        tr.dataset.groupIndex = String(groupIndex);
+        if (group.some((item) => String(item.id) === focusedRowId)) tr.classList.add("glossary-linked-row");
         const number = document.createElement("td");
         number.className = "glossary-row-number";
         number.textContent = String(row.id);
         const from = makeTermCell(row, source, t(locale, "glossaryMissing"));
-        const to = makeTermCell(row, target, t(locale, "glossaryMissing"));
+        const to = document.createElement("td");
         const notes = document.createElement("td");
         notes.className = "glossary-note";
-        notes.textContent = [row.notes?.[sourceCode], row.notes?.[targetCode]].filter(Boolean).join(" \xB7 ");
+        notes.textContent = [...new Set(group.flatMap((item) => [item.notes?.[sourceCode], item.notes?.[targetCode]]).filter(Boolean))].join(" \xB7 ");
         if (notes.textContent) {
           from.title = notes.textContent;
           to.title = notes.textContent;
         }
         const actions = document.createElement("td");
-        const propose = document.createElement("button");
-        propose.type = "button";
-        propose.className = "glossary-propose-button";
-        propose.dataset.proposeRow = String(row.id);
-        propose.dataset.proposeMode = "replace";
-        propose.textContent = locale === "ru" ? "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C" : "Edit";
+        for (const [index, item] of group.entries()) {
+          const entry = document.createElement("div");
+          entry.className = "glossary-translation-entry";
+          if (index) {
+            const caption = document.createElement("span");
+            caption.className = "glossary-translation-caption";
+            caption.textContent = `${locale === "ru" ? "\u0414\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" : "Accepted variant"} \xB7 #${item.id}`;
+            entry.append(caption);
+          }
+          const cell = makeTermCell(item, target, t(locale, "glossaryMissing"));
+          while (cell.firstChild) entry.append(cell.firstChild);
+          to.append(entry);
+          if (Number.isInteger(item.id)) {
+            const propose = document.createElement("button");
+            propose.type = "button";
+            propose.className = "glossary-propose-button";
+            propose.dataset.proposeRow = String(item.id);
+            propose.dataset.proposeMode = "replace";
+            propose.textContent = locale === "ru" ? "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C" : "Edit";
+            actions.append(propose);
+          }
+        }
         const variant = document.createElement("button");
         variant.type = "button";
         variant.className = "glossary-variant-button";
         variant.dataset.proposeRow = String(row.id);
         variant.dataset.proposeMode = "add";
         variant.textContent = locale === "ru" ? "+ \u0412\u0430\u0440\u0438\u0430\u043D\u0442" : "+ Variant";
-        actions.append(propose, variant);
+        actions.append(variant);
         tr.append(number, from, to, notes, actions);
         fragment.append(tr);
       }
       tableBody.append(fragment);
+      const heading = document.createElement("div");
+      heading.className = "glossary-tree-title";
+      heading.textContent = locale === "ru" ? "\u0414\u0420\u0415\u0412\u041E \u0422\u0415\u0420\u041C\u0418\u041D\u041E\u0412" : "TERM TREE";
+      tree.append(heading);
+      const branches = /* @__PURE__ */ new Map();
+      for (const [index, group] of matching.entries()) {
+        const term = sourceTerm(group);
+        const initial = term.trim().charAt(0).toLocaleUpperCase();
+        const letter = new RegExp("\\p{L}", "u").test(initial) ? initial : "#";
+        if (!branches.has(letter)) branches.set(letter, []);
+        branches.get(letter).push({ index, term, group });
+      }
+      for (const letter of [...branches.keys()].sort((a, b) => a === "#" ? -1 : b === "#" ? 1 : collator.compare(a, b))) {
+        const details = document.createElement("details");
+        details.dataset.letter = letter;
+        details.open = Boolean(query) || branches.get(letter).some(({ group }) => group.some((item) => String(item.id) === focusedRowId));
+        const summary = document.createElement("summary");
+        summary.textContent = letter;
+        const count = document.createElement("span");
+        count.className = "glossary-tree-count";
+        count.textContent = String(branches.get(letter).length);
+        summary.append(count);
+        details.append(summary);
+        const items = document.createElement("div");
+        items.className = "glossary-tree-items";
+        for (const { index, term, group } of branches.get(letter)) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.dataset.groupIndex = String(index);
+          button.textContent = term || `#${group[0].id}`;
+          button.title = button.textContent;
+          items.append(button);
+        }
+        details.append(items);
+        tree.append(details);
+      }
+      if (!tree.querySelector("details[open]")) tree.querySelector("details")?.setAttribute("open", "");
     }
     function refresh() {
       populateLanguages();
@@ -2008,7 +2079,6 @@
       if (manuallySelected || !code || code === "en" || !GLOSSARY_LANGUAGES2[code]) return;
       if (languageSelect.value !== code) {
         languageSelect.value = code;
-        visibleCount = PAGE_SIZE;
         updateLabels();
         renderRows();
       }
@@ -2026,7 +2096,6 @@
       focusedRowId = String(rowId);
       const source = glossarySourceLanguage2(languageSelect.value);
       search.value = row.terms[GLOSSARY_LANGUAGES2[source]] ?? "";
-      visibleCount = glossaryEntryCount();
       updateLabels();
       renderRows();
       const button = [...tableBody.querySelectorAll("[data-propose-row]")].find((item) => item.dataset.proposeRow === String(rowId));
@@ -2037,17 +2106,27 @@
     }
     languageSelect.addEventListener("change", () => {
       manuallySelected = true;
-      visibleCount = PAGE_SIZE;
       updateLabels();
       renderRows();
     });
-    search.addEventListener("input", () => {
-      visibleCount = PAGE_SIZE;
-      renderRows();
-    });
-    more.addEventListener("click", () => {
-      visibleCount += PAGE_SIZE;
-      renderRows();
+    search.addEventListener("input", renderRows);
+    sortSelect.addEventListener("change", renderRows);
+    tree.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-group-index]");
+      if (!button) return;
+      const row = tableBody.querySelector(`tr[data-group-index="${button.dataset.groupIndex}"]`);
+      if (!row) return;
+      tableBody.querySelector("tr.glossary-linked-row")?.classList.remove("glossary-linked-row");
+      row.classList.add("glossary-linked-row");
+      row.scrollIntoView({ block: "center", behavior: "smooth" });
+      tree.querySelector('button[aria-current="true"]')?.removeAttribute("aria-current");
+      tree.querySelector(".glossary-tree-preview")?.remove();
+      button.setAttribute("aria-current", "true");
+      const translations = [...row.querySelectorAll(`input[data-language="${GLOSSARY_LANGUAGES2[currentLanguages().target]}"][data-kind="term"]`)].map((input) => input.value).filter(Boolean);
+      const preview = document.createElement("div");
+      preview.className = "glossary-tree-preview";
+      preview.textContent = translations.join(" \xB7 ") || (getLocale2() === "ru" ? "\u041F\u0435\u0440\u0435\u0432\u043E\u0434 \u043F\u043E\u043A\u0430 \u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D" : "No translation yet");
+      button.after(preview);
     });
     tableBody.addEventListener("input", (event) => {
       const input = event.target.closest("input[data-row-id]");
@@ -2086,7 +2165,6 @@
       $("glossary-add-source").value = "";
       $("glossary-add-target").value = "";
       search.value = "";
-      visibleCount = glossaryEntryCount();
       renderRows();
       tableBody.lastElementChild?.scrollIntoView({ block: "nearest" });
       status.textContent = t(getLocale2(), "glossarySaved");
@@ -2682,17 +2760,29 @@
         offset.disabled = rule.mode !== "fixed" || ["MSK", "\u041C\u0421\u041A"].includes(rule.label);
         offset.setAttribute("aria-label", `${code} \xB7 ${t(locale, "gmtOffset")}`);
         offsetCell.append(offset);
+        const seasonCell = document.createElement("td");
+        if (rule.mode === "seasonal") {
+          const group = document.createElement("div");
+          group.className = "gmt-season-buttons";
+          for (const [value, caption] of [["auto", "\u0410\u0432\u0442\u043E"], ["summer", "\u041B\u0435\u0442\u043E"], ["winter", "\u0417\u0438\u043C\u0430"]]) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.dataset.season = value;
+            button.textContent = caption;
+            button.setAttribute("aria-pressed", String((rule.season ?? "auto") === value));
+            button.title = value === "auto" ? "\u0421\u0435\u0437\u043E\u043D \u043E\u043F\u0440\u0435\u0434\u0435\u043B\u044F\u0435\u0442\u0441\u044F \u043F\u043E \u0434\u0430\u0442\u0435 \u0432 \u0442\u0435\u043A\u0441\u0442\u0435" : `\u041F\u0440\u0438\u043C\u0435\u043D\u044F\u0442\u044C ${caption.toLowerCase()} \u043A\u043E \u0432\u0441\u0435\u043C \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C\u044B\u043C \u0434\u0430\u0442\u0430\u043C`;
+            group.append(button);
+          }
+          seasonCell.append(group);
+        } else seasonCell.textContent = "\u2014";
         const example = document.createElement("td");
         example.className = "gmt-example";
-        example.textContent = rule.mode === "seasonal" ? `20:59 GMT \u2192 ${clockAt(seasonalOffsetMinutes(rule.zone, Date.UTC(2026, 0, 15)))} ${formatTimezone("GMT", seasonalOffsetMinutes(rule.zone, Date.UTC(2026, 0, 15)))} (Jan); ${clockAt(seasonalOffsetMinutes(rule.zone, Date.UTC(2026, 6, 15)))} ${formatTimezone("GMT", seasonalOffsetMinutes(rule.zone, Date.UTC(2026, 6, 15)))} (Jul)` : rule.mode === "source" ? "20:59 GMT \u2192 20:59 GMT" : rule.mode === "equivalent" ? "20:59 GMT \u2194 23:59 \u041C\u0421\u041A" : `20:59 GMT \u2192 ${clockAt(rule.offsetMinutes)} ${formatTimezone(rule.label, rule.offsetMinutes)}`;
-        row.append(language, source, modeCell, labelCell, offsetCell, example);
+        example.textContent = rule.mode === "seasonal" ? `20:59 GMT \u2192 ${clockAt(selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 0, 15)))} ${formatTimezone("GMT", selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 0, 15)))} (Jan); ${clockAt(selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 6, 15)))} ${formatTimezone("GMT", selectedSeasonOffsetMinutes(rule, Date.UTC(2026, 6, 15)))} (Jul)` : rule.mode === "source" ? "20:59 GMT \u2192 20:59 GMT" : rule.mode === "equivalent" ? "20:59 GMT \u2194 23:59 \u041C\u0421\u041A" : `20:59 GMT \u2192 ${clockAt(rule.offsetMinutes)} ${formatTimezone(rule.label, rule.offsetMinutes)}`;
+        row.append(language, source, modeCell, labelCell, offsetCell, seasonCell, example);
         body.append(row);
       }
     }
-    body.addEventListener("change", async (event) => {
-      const input = event.target.closest("select, input");
-      const row = input?.closest("tr[data-language]");
-      if (!row) return;
+    async function saveRow(row, input, requestedSeason = null) {
       const code = row.dataset.language;
       const mode = row.querySelector('[data-field="mode"]').value;
       const label = row.querySelector('[data-field="label"]').value;
@@ -2701,7 +2791,10 @@
         mode,
         label,
         offsetMinutes: ["MSK", "\u041C\u0421\u041A"].includes(label) ? 180 : Math.round(offset * 60),
-        ...mode === "seasonal" ? { zone: getTimezoneRule(code).zone ?? (code === "da" ? "Europe/Copenhagen" : "Europe/Kyiv") } : {}
+        ...mode === "seasonal" ? {
+          zone: getTimezoneRule(code).zone ?? (code === "da" ? "Europe/Copenhagen" : "Europe/Kyiv"),
+          season: requestedSeason ?? getTimezoneRule(code).season ?? "auto"
+        } : {}
       };
       if (!Number.isFinite(offset) || Math.abs(offset * 60 - next.offsetMinutes) > 1e-3) {
         status.textContent = t(getLocale2(), "gmtSaveError");
@@ -2736,6 +2829,16 @@
       } finally {
         input.disabled = false;
       }
+    }
+    body.addEventListener("change", (event) => {
+      const input = event.target.closest("select, input");
+      const row = input?.closest("tr[data-language]");
+      if (row) void saveRow(row, input);
+    });
+    body.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-season]");
+      const row = button?.closest("tr[data-language]");
+      if (row && button.getAttribute("aria-pressed") !== "true") void saveRow(row, button, button.dataset.season);
     });
     refresh();
     refreshShared();
