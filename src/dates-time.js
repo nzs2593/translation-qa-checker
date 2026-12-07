@@ -154,7 +154,14 @@ export function checkDatesAndTime(source, target, { sourceProfile, targetProfile
     return depth === 0;
   });
   const comparisonItems = outsideParentheses.length >= sourceItems.length ? outsideParentheses : targetItems;
-  const pairs = sourceItems.map((sourceItem, index) => [sourceItem, comparisonItems[index]]);
+  // Translators can reorder time clauses while preserving every moment.
+  // Pair equal instants first, then report genuine remaining mismatches.
+  const unmatched = [...comparisonItems];
+  const pairs = sourceItems.map((sourceItem) => {
+    let index = unmatched.findIndex((item) => sameMoment(sourceItem, item));
+    if (index < 0) index = 0;
+    return [sourceItem, unmatched.splice(index, 1)[0]];
+  });
   return pairs.flatMap(([sourceItem, targetItem]) => {
     if (!targetItem) return issueFor(sourceItem, null, "DATETIME_MISMATCH", "A source date or time is missing from the target.");
     if (sourceItem.timezone && !targetItem.timezone) return issueFor(sourceItem, targetItem, "TIMEZONE_MISSING", "Timezone is present in the source but missing in the target.");

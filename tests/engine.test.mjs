@@ -10,6 +10,20 @@ const localizedFormatting = runRuleEngine({
 });
 assert.equal(localizedFormatting.some((issue) => issue.error_type === "NUMBER_MISMATCH"), false);
 
+for (const [source, target] of [
+  ["Description (RDSGN - max.80)", "Təsvir (RDSGN - maks. 80)"],
+  ["<0>25</0> Free Spins for <1>50</1> bets", "<1>50</1> mərc üçün <0>25</0> frispin"]
+]) {
+  assert.equal(runRuleEngine({ source, target, sourceLanguage: "en", targetLanguage: "az", glossaryRows: [] })
+    .some((issue) => issue.error_type === "NUMBER_MISMATCH"), false, source);
+}
+assert.equal(runRuleEngine({ source: "25 spins for 50 bets", target: "50 mərc üçün 24 frispin",
+  sourceLanguage: "en", targetLanguage: "az", glossaryRows: [] })
+  .some((issue) => issue.error_type === "NUMBER_MISMATCH"), true);
+assert.equal(runRuleEngine({ source: "Description (max.80)", target: "Təsvir (maks. 70)",
+  sourceLanguage: "en", targetLanguage: "az", glossaryRows: [] })
+  .some((issue) => issue.error_type === "NUMBER_MISMATCH"), true);
+
 const mismatch = runRuleEngine({
   source: "The offer is 75%.",
   target: "La oferta es 70%.",

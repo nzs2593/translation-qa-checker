@@ -172,7 +172,7 @@
       decimal: ",",
       grouping: ".",
       percentSpace: false,
-      quoteStyle: "double",
+      quoteStyle: "curly-double",
       currencyPlacement: "prefix",
       currencySpace: " ",
       defaultTimezone: null,
@@ -435,7 +435,12 @@
       return depth === 0;
     });
     const comparisonItems = outsideParentheses.length >= sourceItems.length ? outsideParentheses : targetItems;
-    const pairs = sourceItems.map((sourceItem, index) => [sourceItem, comparisonItems[index]]);
+    const unmatched = [...comparisonItems];
+    const pairs = sourceItems.map((sourceItem) => {
+      let index = unmatched.findIndex((item) => sameMoment(sourceItem, item));
+      if (index < 0) index = 0;
+      return [sourceItem, unmatched.splice(index, 1)[0]];
+    });
     return pairs.flatMap(([sourceItem, targetItem]) => {
       if (!targetItem) return issueFor(sourceItem, null, "DATETIME_MISMATCH", "A source date or time is missing from the target.");
       if (sourceItem.timezone && !targetItem.timezone) return issueFor(sourceItem, targetItem, "TIMEZONE_MISSING", "Timezone is present in the source but missing in the target.");
@@ -490,7 +495,7 @@
   // src/glossary-roots.js
   var SUFFIXES = Object.freeze({
     "en-GB": ["s", "es"],
-    az: ["\u0131", "i", "u", "\xFC", "\u0131n", "in", "un", "\xFCn", "a", "\u0259", "da", "d\u0259", "dan", "d\u0259n", "la", "l\u0259", "l\u0131", "li", "lu", "l\xFC", "lar", "l\u0259r", "lar\u0131", "l\u0259ri", "n\u0131n", "nin", "nun", "n\xFCn", "s\u0131", "si", "su", "s\xFC", "ya", "y\u0259", "nda", "nd\u0259", "ndan", "nd\u0259n"],
+    az: ["\u0131", "i", "u", "\xFC", "\u0131n", "in", "un", "\xFCn", "a", "\u0259", "da", "d\u0259", "dan", "d\u0259n", "la", "l\u0259", "l\u0131", "li", "lu", "l\xFC", "lar", "l\u0259r", "lar\u0131", "l\u0259ri", "n\u0131n", "nin", "nun", "n\xFCn", "s\u0131", "si", "su", "s\xFC", "ya", "y\u0259", "nda", "nd\u0259", "ndan", "nd\u0259n", "n\u0131", "ni", "nu", "n\xFC", "n\u0131za", "niz\u0259", "\u0131n\u0131za", "iniz\u0259", "una", "\xFCn\u0259", "\u0131m\u0131z", "imiz", "\u0131n\u0131z", "iniz"],
     da: ["s", "e", "er", "en", "et", "ene", "erne", "ens", "ets"],
     mn: ["\u044B\u043D", "\u0438\u0439\u043D", "\u044B", "\u0438\u0439", "\u0434", "\u0442", "\u0430\u0430\u0440", "\u044D\u044D\u0440", "\u0430\u0430\u0441", "\u044D\u044D\u0441", "\u0443\u0443\u0434", "\u04AF\u04AF\u0434", "\u0443\u0443\u0434\u044B\u043D", "\u04AF\u04AF\u0434\u0438\u0439\u043D"],
     "pt-BR": ["s", "es"],
@@ -519,7 +524,7 @@
     if (!SUFFIXES[language] || !(uzbek ? UZBEK_LOWERCASE_PHRASE : LOWERCASE_PHRASE).test(String(term ?? ""))) return "";
     const words = term.split(/[ \u00a0-]/u);
     const last = words.at(-1);
-    if (last.length < (words.length > 1 ? 4 : 5)) return "";
+    if (last.length < (words.length > 1 ? 4 : language === "az" ? 4 : 5)) return "";
     if (language === "ru" || language === "uk") {
       return term.split(/([ \u00a0-]+)/u).map((word) => {
         if (word.length < 5 || !/^[\p{Ll}]+$/u.test(word)) return word;
@@ -711,6 +716,9 @@
     return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
   }
   var ACCEPTED_VARIANTS = Object.freeze({
+    110: { az: ["klikl\u0259yin"] },
+    487: { az: ["tranzaksiya"] },
+    539: { az: ["pul \xE7\u0131xar\u0131lmas\u0131"] },
     199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
     318: { "es-AR": ["cantidad"] },
     356: { "es-AR": ["puesto"] },
@@ -719,6 +727,11 @@
     445: { "es-AR": ["importe"] }
   });
   function targetTermMatch(target, entry, language, matchCase) {
+    if (entry.id === 104 && language === "az") {
+      const form = /(?<![\p{L}\p{N}])Kazino(?:-?(?:da|də|dan|dən|ya|yə|nun|nu|nı))?(?![\p{L}\p{N}])/u;
+      const inflected = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
+      if (inflected) return inflected;
+    }
     for (const variant of ACCEPTED_VARIANTS[entry.id]?.[language] ?? []) {
       const exact2 = [...target.matchAll(phrasePattern(variant, matchCase))][0];
       if (exact2) return exact2;
@@ -750,6 +763,10 @@
     if (entry.id === 353 && targetLanguage2 === "az" && /\bpromotional\s+period\b|\bpromotion\s+period\b/iu.test(source)) return false;
     if (entry.id === 177 && /\bin the event of\b/iu.test(source)) return false;
     if (entry.id === 356 && /^\s+(?:a|an|any|at least|single|pre-match|live|accumulators?|bets?|wagers?)\b/iu.test(after)) return false;
+    if (entry.id === 334 && !/\bover\s*(?:\d+(?:[.,]\d+)?|\/\s*under)\b/iu.test(source)) return false;
+    if (entry.id === 392 && /\breserves?\s+the\s+right\b/iu.test(source)) return false;
+    if (entry.id === 598 && /\btime\s+frames?\b/iu.test(source)) return false;
+    if (entry.id === 130 && /\b(?:will|shall|be|is|are)\s+(?:be\s+)?credited\b/iu.test(source)) return false;
     return true;
   }
   function glossaryGroups(rows, from, to) {
@@ -824,7 +841,8 @@
         const caseOnlyMatch = entries.map((entry) => targetTermMatch(target, entry, to, false)).find(Boolean);
         const enforceCase = Boolean(exactEntries.length) && !entries.some((entry) => entry.id === 6) && (/[\p{Lu}]/u.test(match[0]) || expectedTerms.some((term) => /[\p{Lu}]/u.test(term)));
         if (caseOnlyMatch) {
-          if (!enforceCase) continue;
+          const sentenceStartCapital = /(?:^|[.!?]\s*)$/u.test(target.slice(0, caseOnlyMatch.index).trimEnd()) && /^[\p{Lu}][\p{Ll}]/u.test(caseOnlyMatch[0]) && expectedTerms.some((term) => /^[\p{Ll}]/u.test(term));
+          if (!enforceCase || sentenceStartCapital) continue;
           matched.push(createIssue({
             error_type: "GLOSSARY_CASE_MISMATCH",
             pool: "Terminology",
@@ -851,9 +869,9 @@
   }
 
   // src/segments.js
-  var LABEL_RE = new RegExp("^(\\p{L}[\\p{L} ]{1,28}):[ \\t]*$", "gmu");
+  var LABEL_RE = /^(\p{L}[\p{L} ]{1,28}):[ \t]*$/gmu;
   function normalizeLabel(label) {
-    const plain = label.trim().toLowerCase().normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "");
+    const plain = label.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     return { texto: "text", boton: "button", encabezado: "header", preencabezado: "preheader" }[plain] ?? plain;
   }
   function extractLabeledSegments(text) {
@@ -904,7 +922,7 @@
   }
 
   // src/engine.js
-  var NUMBER_RE = /(?<![\w.,])(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[Kk]?(?![\w]|[.,](?=\d))/g;
+  var NUMBER_RE = /(?<![\w,])(?<!\d[.,])(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[Kk]?(?![\w]|[.,](?=\d))/g;
   var PLACEHOLDER_RE = /\{[^{}]+\}|%\w+|\$\{[^}]+\}/g;
   var MASKED_PLACEHOLDER_RE = /(?:(?:AR|ARS)\$)?[XХ](?:[.,][XХ]{3})+/gu;
   var DATE_WORDS = "january|february|march|april|may|june|july|august|september|october|november|december|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|\u044F\u043D\u0432\u0430\u0440\u044F|\u0444\u0435\u0432\u0440\u0430\u043B\u044F|\u043C\u0430\u0440\u0442\u0430|\u0430\u043F\u0440\u0435\u043B\u044F|\u043C\u0430\u044F|\u0438\u044E\u043D\u044F|\u0438\u044E\u043B\u044F|\u0430\u0432\u0433\u0443\u0441\u0442\u0430|\u0441\u0435\u043D\u0442\u044F\u0431\u0440\u044F|\u043E\u043A\u0442\u044F\u0431\u0440\u044F|\u043D\u043E\u044F\u0431\u0440\u044F|\u0434\u0435\u043A\u0430\u0431\u0440\u044F";
@@ -1052,25 +1070,27 @@
     if (/\boctavos\s+de\s+final\b/iu.test(target)) {
       sourceTokens = sourceTokens.filter((token) => !(token.normalized === "16" && /\bround\s+of\s*$/iu.test(source.slice(Math.max(0, token.index - 24), token.index))));
     }
-    const moneyPositions = new Set(Array.from({ length: Math.max(sourceTokens.length, targetTokens.length) }, (_, index) => index).filter((index) => sourceTokens[index]?.currency || targetTokens[index]?.currency));
-    sourceTokens = sourceTokens.filter((_, index) => !moneyPositions.has(index));
-    targetTokens = targetTokens.filter((_, index) => !moneyPositions.has(index));
+    sourceTokens = sourceTokens.filter((token) => !token.currency);
+    targetTokens = targetTokens.filter((token) => !token.currency);
     if (!compareCount && sourceTokens.length !== targetTokens.length) return [];
-    const comparable = sourceTokens.map((sourceToken2, index) => [sourceToken2, targetTokens[index]]).filter(([sourceToken2, targetToken2]) => !(sourceToken2?.currency && targetToken2?.currency && sourceToken2.currency !== targetToken2.currency));
-    const same = sourceTokens.length === targetTokens.length && comparable.every(([sourceToken2, targetToken2]) => sourceToken2.normalized === targetToken2?.normalized);
-    if (same) return [];
-    const mismatch = comparable.find(([sourceToken2, targetToken2]) => sourceToken2.normalized !== targetToken2?.normalized);
-    let sourceToken = mismatch?.[0];
-    let targetToken = mismatch?.[1];
-    if (!mismatch && sourceTokens.length !== targetTokens.length) {
-      const commonLength = Math.min(sourceTokens.length, targetTokens.length);
-      const firstDifferent = Array.from({ length: commonLength }, (_, index2) => index2).find((index2) => sourceTokens[index2].normalized !== targetTokens[index2].normalized);
-      const index = firstDifferent ?? commonLength;
-      sourceToken = sourceTokens[index];
-      targetToken = targetTokens[index];
+    const remaining = /* @__PURE__ */ new Map();
+    for (const token of targetTokens) {
+      const bucket = remaining.get(token.normalized) ?? [];
+      bucket.push(token);
+      remaining.set(token.normalized, bucket);
     }
+    let sourceToken;
+    for (const token of sourceTokens) {
+      const bucket = remaining.get(token.normalized);
+      if (bucket?.length) bucket.pop();
+      else {
+        sourceToken = token;
+        break;
+      }
+    }
+    const targetToken = [...remaining.values()].find((bucket) => bucket.length)?.[0];
+    if (!sourceToken && !targetToken) return [];
     sourceToken ??= sourceTokens[0];
-    targetToken ??= targetTokens[0];
     return [createIssue({ error_type: "NUMBER_MISMATCH", pool: "Numbers", severity: "Major", location_in_source: sourceToken ? location2(sourceToken.index, sourceToken.index + sourceToken.raw.length) : location2(0, 0), location_in_target: targetToken ? location2(targetToken.index, targetToken.index + targetToken.raw.length) : location2(0, 0), explanation: "Numeric values outside dates and times differ between source and target." })];
   }
   function compareAttachedNumberWords(source, target) {
@@ -1319,7 +1339,7 @@
   }
   function addQuotationChecks(target, targetProfile, issues) {
     if (!targetProfile.quoteStyle) return;
-    const invalid = targetProfile.quoteStyle === "guillemets" ? target.match(/["“”]/) : targetProfile.quoteStyle === "double" ? target.match(/[«»“”]/) : target.match(/"/);
+    const invalid = targetProfile.quoteStyle === "guillemets" ? target.match(/["“”]/) : targetProfile.quoteStyle === "double" ? target.match(/[«»“”]/) : targetProfile.quoteStyle === "curly-double" ? target.match(/[«»"]/) : target.match(/"/);
     if (invalid) issues.push(createIssue({ error_type: "QUOTATION_STYLE", pool: "Punctuation", severity: "Minor", location_in_target: location2(invalid.index, invalid.index + invalid[0].length), explanation: "Quotation marks do not follow the selected language profile." }));
   }
   function addLightChecks(source, target, sourceProfile, targetProfile, issues, checkCurrency = true) {
@@ -2041,7 +2061,7 @@
       for (const [index, group] of matching.entries()) {
         const term = sourceTerm(group);
         const initial = term.trim().charAt(0).toLocaleUpperCase();
-        const letter = new RegExp("\\p{L}", "u").test(initial) ? initial : "#";
+        const letter = /\p{L}/u.test(initial) ? initial : "#";
         if (!branches.has(letter)) branches.set(letter, []);
         branches.get(letter).push({ index, term, group });
       }
@@ -2890,13 +2910,13 @@
     ru: "100 \u20BD",
     es: "100\u20AC \xB7 US$20",
     "es-AR": "AR$100 \xB7 US$20",
-    "uz-Cyrl": "100 USD",
-    "uz-Latn": "100 USD",
-    uk: "\u20AC100 \xB7 100\xA0UAH",
+    "uz-Cyrl": "100 USD \xB7 100\xA0\u20AC",
+    "uz-Latn": "100 USD \xB7 100\xA0\u20AC",
+    uk: "\u20AC100 \xB7 100 UAH",
     mn: "\u20AC100 \xB7 100MNT",
     da: "100 kr. \xB7 100 DKK",
-    "pt-BR": "R$\xA0100 \xB7 100\xA0BRL",
-    az: "100\xA0\u20BC \xB7 850\xA0$"
+    "pt-BR": "R$ 100 \xB7 100\xA0BRL",
+    az: "100 \u20BC \xB7 850\xA0$"
   };
   var NOTES = {
     en: { en: "UK English conventions.", ru: "\u041F\u0440\u0430\u0432\u0438\u043B\u0430 \u0431\u0440\u0438\u0442\u0430\u043D\u0441\u043A\u043E\u0433\u043E \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0433\u043E." },
@@ -2905,18 +2925,18 @@
     "es-AR": { en: "\u20AC and AR$ precede amounts. Distinguish US$ and AR$; do not change currency or amount without instruction.", ru: "\u20AC \u0438 AR$ \u043F\u0435\u0440\u0435\u0434 \u0441\u0443\u043C\u043C\u043E\u0439. \u0420\u0430\u0437\u043B\u0438\u0447\u0430\u0439\u0442\u0435 US$ \u0438 AR$; \u043D\u0435 \u043C\u0435\u043D\u044F\u0439\u0442\u0435 \u0432\u0430\u043B\u044E\u0442\u0443 \u0438\u043B\u0438 \u0441\u0443\u043C\u043C\u0443 \u0431\u0435\u0437 \u0443\u043A\u0430\u0437\u0430\u043D\u0438\u044F." },
     "uz-Cyrl": { en: "24-hour time; numeric dates use dots; five-digit grouping uses NBSP.", ru: "24-\u0447\u0430\u0441\u043E\u0432\u043E\u0435 \u0432\u0440\u0435\u043C\u044F; \u0434\u0430\u0442\u044B \u0447\u0435\u0440\u0435\u0437 \u0442\u043E\u0447\u043A\u0443; \u0440\u0430\u0437\u0440\u044F\u0434\u044B \u043E\u0442 \u043F\u044F\u0442\u0438 \u0446\u0438\u0444\u0440 \u2014 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B." },
     "uz-Latn": { en: "24-hour time; numeric dates use dots; five-digit grouping uses NBSP.", ru: "24-\u0447\u0430\u0441\u043E\u0432\u043E\u0435 \u0432\u0440\u0435\u043C\u044F; \u0434\u0430\u0442\u044B \u0447\u0435\u0440\u0435\u0437 \u0442\u043E\u0447\u043A\u0443; \u0440\u0430\u0437\u0440\u044F\u0434\u044B \u043E\u0442 \u043F\u044F\u0442\u0438 \u0446\u0438\u0444\u0440 \u2014 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B." },
-    uk: { en: "UAH uses a non-breaking space after the amount; \u20AC, $ and \u20BD have no space before the amount.", ru: "UAH \u043F\u043E\u0441\u043B\u0435 \u0441\u0443\u043C\u043C\u044B \u0447\u0435\u0440\u0435\u0437 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B; \u20AC, $ \u0438 \u20BD \u043F\u0435\u0440\u0435\u0434 \u0441\u0443\u043C\u043C\u043E\u0439 \u0431\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B\u0430." },
+    uk: { en: "UAH follows the amount with a space in the supplied currency table; \u20AC, $ and \u20BD precede it without a space.", ru: "\u0412 \u0442\u0430\u0431\u043B\u0438\u0446\u0435 \u0432\u0430\u043B\u044E\u0442 UAH \u043F\u043E\u0441\u043B\u0435 \u0441\u0443\u043C\u043C\u044B \u0447\u0435\u0440\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B; \u20AC, $ \u0438 \u20BD \u043F\u0435\u0440\u0435\u0434 \u0441\u0443\u043C\u043C\u043E\u0439 \u0431\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B\u0430." },
     mn: { en: "MNT follows the number without a space; $, \u20AC and \u20BD precede it.", ru: "MNT \u043F\u043E\u0441\u043B\u0435 \u0447\u0438\u0441\u043B\u0430 \u0431\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B\u0430; $, \u20AC \u0438 \u20BD \u043F\u0435\u0440\u0435\u0434 \u0447\u0438\u0441\u043B\u043E\u043C." },
     da: { en: "Dynamic content, markets and odds may retain English decimal conventions.", ru: "\u0412 \u0434\u0438\u043D\u0430\u043C\u0438\u0447\u0435\u0441\u043A\u043E\u043C \u043A\u043E\u043D\u0442\u0435\u043D\u0442\u0435, \u0440\u044B\u043D\u043A\u0430\u0445 \u0438 \u043A\u043E\u044D\u0444\u0444\u0438\u0446\u0438\u0435\u043D\u0442\u0430\u0445 \u043C\u043E\u0436\u0435\u0442 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0442\u044C\u0441\u044F \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u0434\u0440\u043E\u0431\u0435\u0439." },
-    "pt-BR": { en: "GMT-3 in promotions; convert date too. Use NBSP for R$ and BRL; odds keep a decimal point.", ru: "\u0412 \u0430\u043A\u0446\u0438\u044F\u0445 GMT-3 \u0441 \u043F\u0435\u0440\u0435\u0441\u0447\u0451\u0442\u043E\u043C \u0434\u0430\u0442\u044B. \u0414\u043B\u044F R$ \u0438 BRL \u043D\u0443\u0436\u0435\u043D \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B; \u043A\u043E\u044D\u0444\u0444\u0438\u0446\u0438\u0435\u043D\u0442\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442 \u0442\u043E\u0447\u043A\u0443." },
-    az: { en: "\u20BC and $ follow the amount with a non-breaking space; keep the source currency unless conversion is required.", ru: "\u20BC \u0438 $ \u0441\u0442\u0430\u0432\u044F\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u0441\u0443\u043C\u043C\u044B \u0447\u0435\u0440\u0435\u0437 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B; \u043D\u0435 \u0437\u0430\u043C\u0435\u043D\u044F\u0439\u0442\u0435 \u0432\u0430\u043B\u044E\u0442\u0443 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u0430 \u0431\u0435\u0437 \u0443\u043A\u0430\u0437\u0430\u043D\u0438\u044F \u043D\u0430 \u043A\u043E\u043D\u0432\u0435\u0440\u0442\u0430\u0446\u0438\u044E." }
+    "pt-BR": { en: "GMT-3 in promotions; convert date too. The supplied currency table uses R$ 100; ISO BRL follows the amount with NBSP. Odds keep a decimal point.", ru: "\u0412 \u0430\u043A\u0446\u0438\u044F\u0445 GMT-3 \u0441 \u043F\u0435\u0440\u0435\u0441\u0447\u0451\u0442\u043E\u043C \u0434\u0430\u0442\u044B. \u0412 \u0442\u0430\u0431\u043B\u0438\u0446\u0435 \u0432\u0430\u043B\u044E\u0442 \u2014 R$ 100; \u043A\u043E\u0434 BRL \u043F\u043E\u0441\u043B\u0435 \u0441\u0443\u043C\u043C\u044B \u0447\u0435\u0440\u0435\u0437 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B. \u041A\u043E\u044D\u0444\u0444\u0438\u0446\u0438\u0435\u043D\u0442\u044B \u0441 \u0442\u043E\u0447\u043A\u043E\u0439." },
+    az: { en: "\u20BC follows the amount with a space; $/\u20AC/\u20BD use NBSP. Keep the source currency unless conversion is required.", ru: "\u20BC \u043F\u043E\u0441\u043B\u0435 \u0441\u0443\u043C\u043C\u044B \u0447\u0435\u0440\u0435\u0437 \u043E\u0431\u044B\u0447\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B; $/\u20AC/\u20BD \u2014 \u0447\u0435\u0440\u0435\u0437 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439. \u041D\u0435 \u0437\u0430\u043C\u0435\u043D\u044F\u0439\u0442\u0435 \u0432\u0430\u043B\u044E\u0442\u0443 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u0430 \u0431\u0435\u0437 \u0443\u043A\u0430\u0437\u0430\u043D\u0438\u044F \u043D\u0430 \u043A\u043E\u043D\u0432\u0435\u0440\u0442\u0430\u0446\u0438\u044E." }
   };
   function exampleDate(profile) {
     const separator = profile.dateSeparator ?? "/";
     return profile.dateOrder === "YMD" ? `2026${separator}03${separator}17` : `17${separator}03${separator}2026`;
   }
   function quoteExample(style) {
-    return style === "guillemets" ? "\xAB\u2026\xBB" : style === "uk-single" ? "\u2018\u2026\u2019" : style === "double" ? '"\u2026"' : "\u2014";
+    return style === "guillemets" ? "\xAB\u2026\xBB" : style === "uk-single" ? "\u2018\u2026\u2019" : style === "double" ? '"\u2026"' : style === "curly-double" ? "\u201C\u2026\u201D" : "\u2014";
   }
   function initLanguageRulesView({ getLocale: getLocale2 }) {
     function refresh() {
@@ -3147,7 +3167,7 @@ ${GUIDE[code]}`
     const currencyRule2 = profile.currencyRules?.[currencyMarker] ?? { placement: profile.currencyPlacement, space: profile.currencySpace };
     const currencySpace = currencyRule2.space === "nbsp" ? "\xA0" : currencyRule2.space ?? "";
     const currencyExample = currencyRule2.placement === "prefix" ? `${currencyMarker}${currencySpace}100` : `100${currencySpace}${currencyMarker}`;
-    const quoteExample2 = profile.quoteStyle === "guillemets" ? "\xAB\u2026\xBB" : profile.quoteStyle === "uk-single" ? "\u2018\u2026\u2019" : profile.quoteStyle === "double" ? "\u201C\u2026\u201D" : t(currentLocale, "notSpecified");
+    const quoteExample2 = profile.quoteStyle === "guillemets" ? "\xAB\u2026\xBB" : profile.quoteStyle === "uk-single" ? "\u2018\u2026\u2019" : profile.quoteStyle === "double" ? '"\u2026"' : profile.quoteStyle === "curly-double" ? "\u201C\u2026\u201D" : t(currentLocale, "notSpecified");
     const rows = [
       [t(currentLocale, "dateFormat"), profile.dateFormat ?? t(currentLocale, "notSpecified")],
       [t(currentLocale, "targetTimezone"), timezoneRule.mode === "source" ? t(currentLocale, "gmtInherit") : timezoneRule.mode === "equivalent" ? t(currentLocale, "gmtEquivalent") : timezoneRule.mode === "seasonal" ? `${t(currentLocale, "gmtSeasonal")} \xB7 ${timezoneRule.zone}` : formatTimezone(timezoneRule.label, timezoneRule.offsetMinutes)],

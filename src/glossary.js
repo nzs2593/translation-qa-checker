@@ -147,6 +147,9 @@ function phrasePattern(term, matchCase = false) {
 // Attested alternatives in approved translations. Keep the workbook term as
 // the primary display value, but do not flag an accepted full form as missing.
 const ACCEPTED_VARIANTS = Object.freeze({
+  110: { az: ["klikləyin"] },
+  487: { az: ["tranzaksiya"] },
+  539: { az: ["pul çıxarılması"] },
   199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
   318: { "es-AR": ["cantidad"] },
   356: { "es-AR": ["puesto"] },
@@ -156,6 +159,13 @@ const ACCEPTED_VARIANTS = Object.freeze({
 });
 
 function targetTermMatch(target, entry, language, matchCase) {
+  // Azerbaijani case suffixes attach to proper terms: Kazino → Kazinoda.
+  // The glossary intentionally leaves the root blank for this capitalized name.
+  if (entry.id === 104 && language === "az") {
+    const form = /(?<![\p{L}\p{N}])Kazino(?:-?(?:da|də|dan|dən|ya|yə|nun|nu|nı))?(?![\p{L}\p{N}])/u;
+    const inflected = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
+    if (inflected) return inflected;
+  }
   for (const variant of ACCEPTED_VARIANTS[entry.id]?.[language] ?? []) {
     const exact = [...target.matchAll(phrasePattern(variant, matchCase))][0];
     if (exact) return exact;
@@ -189,6 +199,10 @@ function glossarySenseApplies(entry, source, match, targetLanguage) {
   if (entry.id === 353 && targetLanguage === "az" && /\bpromotional\s+period\b|\bpromotion\s+period\b/iu.test(source)) return false;
   if (entry.id === 177 && /\bin the event of\b/iu.test(source)) return false;
   if (entry.id === 356 && /^\s+(?:a|an|any|at least|single|pre-match|live|accumulators?|bets?|wagers?)\b/iu.test(after)) return false;
+  if (entry.id === 334 && !/\bover\s*(?:\d+(?:[.,]\d+)?|\/\s*under)\b/iu.test(source)) return false;
+  if (entry.id === 392 && /\breserves?\s+the\s+right\b/iu.test(source)) return false;
+  if (entry.id === 598 && /\btime\s+frames?\b/iu.test(source)) return false;
+  if (entry.id === 130 && /\b(?:will|shall|be|is|are)\s+(?:be\s+)?credited\b/iu.test(source)) return false;
   return true;
 }
 
@@ -258,7 +272,10 @@ export function checkGlossary(source, target, sourceLanguage, targetLanguage, ro
       const enforceCase = Boolean(exactEntries.length) && !entries.some((entry) => entry.id === 6) &&
         (/[\p{Lu}]/u.test(match[0]) || expectedTerms.some((term) => /[\p{Lu}]/u.test(term)));
       if (caseOnlyMatch) {
-        if (!enforceCase) continue;
+        const sentenceStartCapital = /(?:^|[.!?]\s*)$/u.test(target.slice(0, caseOnlyMatch.index).trimEnd()) &&
+          /^[\p{Lu}][\p{Ll}]/u.test(caseOnlyMatch[0]) &&
+          expectedTerms.some((term) => /^[\p{Ll}]/u.test(term));
+        if (!enforceCase || sentenceStartCapital) continue;
         matched.push(createIssue({
           error_type: "GLOSSARY_CASE_MISMATCH", pool: "Terminology", severity: "Minor",
           location_in_source: location(start, end),

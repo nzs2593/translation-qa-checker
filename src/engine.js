@@ -5,7 +5,7 @@ import { getProfile } from "./profiles.js";
 import { checkGlossary } from "./glossary.js";
 import { pairHeaderBlocks, pairLabeledSegments } from "./segments.js";
 
-const NUMBER_RE = /(?<![\w.,])(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[Kk]?(?![\w]|[.,](?=\d))/g;
+const NUMBER_RE = /(?<![\w,])(?<!\d[.,])(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[Kk]?(?![\w]|[.,](?=\d))/g;
 const PLACEHOLDER_RE = /\{[^{}]+\}|%\w+|\$\{[^}]+\}/g;
 const MASKED_PLACEHOLDER_RE = /(?:(?:AR|ARS)\$)?[XХ](?:[.,][XХ]{3})+/gu;
 const DATE_WORDS = "january|february|march|april|may|june|july|august|september|october|november|december|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря";
@@ -163,28 +163,26 @@ function compareNumbersOutsideTemporalText(source, target, sourceProfile, target
     sourceTokens = sourceTokens.filter((token) => !(token.normalized === "16" &&
       /\bround\s+of\s*$/iu.test(source.slice(Math.max(0, token.index - 24), token.index))));
   }
-  const moneyPositions = new Set(Array.from({ length: Math.max(sourceTokens.length, targetTokens.length) }, (_, index) => index)
-    .filter((index) => sourceTokens[index]?.currency || targetTokens[index]?.currency));
-  sourceTokens = sourceTokens.filter((_, index) => !moneyPositions.has(index));
-  targetTokens = targetTokens.filter((_, index) => !moneyPositions.has(index));
+  // Currency amounts have their own comparison. Remove them independently:
+  // a translator may move an amount or reorder list items in a sentence.
+  sourceTokens = sourceTokens.filter((token) => !token.currency);
+  targetTokens = targetTokens.filter((token) => !token.currency);
   if (!compareCount && sourceTokens.length !== targetTokens.length) return [];
-  const comparable = sourceTokens.map((sourceToken, index) => [sourceToken, targetTokens[index]])
-    .filter(([sourceToken, targetToken]) => !(sourceToken?.currency && targetToken?.currency && sourceToken.currency !== targetToken.currency));
-  const same = sourceTokens.length === targetTokens.length && comparable.every(([sourceToken, targetToken]) => sourceToken.normalized === targetToken?.normalized);
-  if (same) return [];
-  const mismatch = comparable.find(([sourceToken, targetToken]) => sourceToken.normalized !== targetToken?.normalized);
-  let sourceToken = mismatch?.[0];
-  let targetToken = mismatch?.[1];
-  if (!mismatch && sourceTokens.length !== targetTokens.length) {
-    const commonLength = Math.min(sourceTokens.length, targetTokens.length);
-    const firstDifferent = Array.from({ length: commonLength }, (_, index) => index)
-      .find((index) => sourceTokens[index].normalized !== targetTokens[index].normalized);
-    const index = firstDifferent ?? commonLength;
-    sourceToken = sourceTokens[index];
-    targetToken = targetTokens[index];
+  const remaining = new Map();
+  for (const token of targetTokens) {
+    const bucket = remaining.get(token.normalized) ?? [];
+    bucket.push(token);
+    remaining.set(token.normalized, bucket);
   }
+  let sourceToken;
+  for (const token of sourceTokens) {
+    const bucket = remaining.get(token.normalized);
+    if (bucket?.length) bucket.pop();
+    else { sourceToken = token; break; }
+  }
+  const targetToken = [...remaining.values()].find((bucket) => bucket.length)?.[0];
+  if (!sourceToken && !targetToken) return [];
   sourceToken ??= sourceTokens[0];
-  targetToken ??= targetTokens[0];
   return [createIssue({ error_type: "NUMBER_MISMATCH", pool: "Numbers", severity: "Major", location_in_source: sourceToken ? location(sourceToken.index, sourceToken.index + sourceToken.raw.length) : location(0, 0), location_in_target: targetToken ? location(targetToken.index, targetToken.index + targetToken.raw.length) : location(0, 0), explanation: "Numeric values outside dates and times differ between source and target." })];
 }
 
@@ -448,7 +446,10 @@ function addCurrencyComparisons(source, target, sourceProfile, targetProfile, is
 
 function addQuotationChecks(target, targetProfile, issues) {
   if (!targetProfile.quoteStyle) return;
-  const invalid = targetProfile.quoteStyle === "guillemets" ? target.match(/["“”]/) : targetProfile.quoteStyle === "double" ? target.match(/[«»“”]/) : target.match(/"/);
+  const invalid = targetProfile.quoteStyle === "guillemets" ? target.match(/["“”]/)
+    : targetProfile.quoteStyle === "double" ? target.match(/[«»“”]/)
+      : targetProfile.quoteStyle === "curly-double" ? target.match(/[«»"]/)
+        : target.match(/"/);
   if (invalid) issues.push(createIssue({ error_type: "QUOTATION_STYLE", pool: "Punctuation", severity: "Minor", location_in_target: location(invalid.index, invalid.index + invalid[0].length), explanation: "Quotation marks do not follow the selected language profile." }));
 }
 

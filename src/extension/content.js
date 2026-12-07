@@ -8,7 +8,7 @@ import { clampTogglePosition, movedEnough } from "./drag-position.js";
 import { evaluateCharacterLimit, parseCharacterLimitHint, updateSelectedRows } from "./character-counter.js";
 import { findingKey, rawTargetRange } from "./finding-actions.js";
 
-const languages = editorLanguages(location.pathname);
+let languages = editorLanguages(location.pathname);
 const GLOSSARY_URL = "https://nzs2593.github.io/translation-qa-checker/?view=glossary";
 const GMT_URL = "https://nzs2593.github.io/translation-qa-checker/?view=gmt";
 const russian = navigator.language.toLowerCase().startsWith("ru");
@@ -262,6 +262,9 @@ function start() {
   const mountObserver = new MutationObserver(watch);
   mountObserver.observe(document.body, { childList: true, subtree: true });
   watch();
+  // Crowdin changes editor routes without reloading the content script.
+  // The text list can remain mounted, so DOM observation alone is insufficient.
+  setInterval(() => { if (state.editorPath !== location.pathname) scan(); }, 500);
   document.addEventListener("input", (event) => {
     if (event.target.matches?.("#texts_list textarea.side-by-side-textarea")) schedule();
   }, true);
@@ -273,7 +276,15 @@ function start() {
     if (state.editorPath !== location.pathname) {
       state.selectedRows.clear();
       state.editorPath = location.pathname;
+      languages = editorLanguages(location.pathname);
+      state.signatures.clear();
+      state.selectedId = null;
+      if (languages) {
+        panel.querySelector(".cf-lang").textContent = `${languages.sourceLanguage} → ${languages.targetLanguage}`;
+        panel.querySelector(".cf-glossary-link").href = `${GLOSSARY_URL}&lang=${encodeURIComponent(languages.targetLanguage)}`;
+      }
     }
+    if (!languages) return;
     const rows = readCrowdinRows();
     const glossaryRows = state.checks.glossary ? getGlossaryRows() : [];
     const currentIds = new Set();

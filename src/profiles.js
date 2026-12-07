@@ -44,7 +44,7 @@ export const LANGUAGE_PROFILES = Object.freeze({
   },
   "pt-BR": {
     label: "Brazilian Portuguese", dateOrder: "DMY", dateFormat: "DD/MM/YYYY", dateSeparator: "/", decimal: ",", grouping: ".", percentSpace: false,
-    quoteStyle: "double", currencyPlacement: "prefix", currencySpace: " ", defaultTimezone: null,
+    quoteStyle: "curly-double", currencyPlacement: "prefix", currencySpace: " ", defaultTimezone: null,
     currencyRules: { "BRL": { placement: "suffix", space: "nbsp" }, "MNT": { placement: "suffix", space: " " }, "UAH": { placement: "suffix", space: " " }, "UZS": { placement: "suffix", space: " " } }
   },
   "az": {

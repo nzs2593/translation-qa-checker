@@ -83,6 +83,19 @@ assert.equal(segmentIssues.length, 1);
 assert.equal(segmentIssues[0].glossary.sourceTerm, "Cashback");
 assert.equal(segmentIssues[0].location_in_target.start >= "Saldo de la cuenta\n\n".length, true);
 
+for (const [source, target, term] of [
+  ["Play slot games in the Casino", "Kazinoda slot oyunlar oynayın", "Casino"],
+  ["Play slot games in the Casino", "Kazino-da slot oyunlar oynayın", "Casino"],
+  ["Play games", "Oyununa başlayın", "game"],
+  ["Place wagers", "Mərclər edin", "wager"],
+  ["Get winnings", "Uduşlar alın", "winnings"],
+  ["Click the button", "Düyməsinə klikləyin", "click"]
+]) {
+  assert.equal(checkGlossary(source, target, "en", "az")
+    .some((issue) => issue.glossary?.sourceTerm.toLowerCase() === term.toLowerCase()), false, source);
+}
+assert.equal(checkGlossary("Play in the Casino", "Oyun oynayın", "en", "az")
+  .some((issue) => issue.glossary?.sourceTerm === "Casino"), true);
 const memory = new Map();
 const storage = { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value) };
 loadGlossaryEdits(storage);

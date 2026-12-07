@@ -139,5 +139,7 @@ const esSource = "20:01 GMT on 16/12/2026 until 00:59 GMT on 14/01/2027";
 const esTarget = "15:01 GMT-5 del 16/12/2026 y 19:59 GMT-5 del 13/01/2027 (20:01 GMT del 16/12/2026 y 00:59 GMT del 14/01/2027)";
 assert.deepEqual(checkDatesAndTime(esSource, esTarget, { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: spanishRule }), []);
 assert.equal(checkDatesAndTime(esSource, esTarget.replace("13/01/2027", "14/01/2027"), { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: spanishRule }).length, 1);
+assert.deepEqual(checkDatesAndTime("09:00 GMT until 20:59 GMT",
+  "17:59 GMT-3 a 06:00 GMT-3", { sourceProfile: english, targetProfile: argentine }), []);
 
 console.log("Dates & Time tests passed");

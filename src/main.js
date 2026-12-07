@@ -178,7 +178,7 @@ function renderProfileRules(code) {
   const currencyRule = profile.currencyRules?.[currencyMarker] ?? { placement: profile.currencyPlacement, space: profile.currencySpace };
   const currencySpace = currencyRule.space === "nbsp" ? " " : currencyRule.space ?? "";
   const currencyExample = currencyRule.placement === "prefix" ? `${currencyMarker}${currencySpace}100` : `100${currencySpace}${currencyMarker}`;
-  const quoteExample = profile.quoteStyle === "guillemets" ? "«…»" : profile.quoteStyle === "uk-single" ? "‘…’" : profile.quoteStyle === "double" ? "“…”" : t(currentLocale, "notSpecified");
+  const quoteExample = profile.quoteStyle === "guillemets" ? "«…»" : profile.quoteStyle === "uk-single" ? "‘…’" : profile.quoteStyle === "double" ? '"…"' : profile.quoteStyle === "curly-double" ? "“…”" : t(currentLocale, "notSpecified");
   const rows = [
     [t(currentLocale, "dateFormat"), profile.dateFormat ?? t(currentLocale, "notSpecified")],
     [t(currentLocale, "targetTimezone"), timezoneRule.mode === "source" ? t(currentLocale, "gmtInherit") : timezoneRule.mode === "equivalent" ? t(currentLocale, "gmtEquivalent") : timezoneRule.mode === "seasonal" ? `${t(currentLocale, "gmtSeasonal")} · ${timezoneRule.zone}` : formatTimezone(timezoneRule.label, timezoneRule.offsetMinutes)],

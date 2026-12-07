@@ -2,7 +2,7 @@
 // is only generated for lowercase words; names, abbreviations and codes stay exact.
 const SUFFIXES = Object.freeze({
   "en-GB": ["s", "es"],
-  az: ["ı", "i", "u", "ü", "ın", "in", "un", "ün", "a", "ə", "da", "də", "dan", "dən", "la", "lə", "lı", "li", "lu", "lü", "lar", "lər", "ları", "ləri", "nın", "nin", "nun", "nün", "sı", "si", "su", "sü", "ya", "yə", "nda", "ndə", "ndan", "ndən"],
+  az: ["ı", "i", "u", "ü", "ın", "in", "un", "ün", "a", "ə", "da", "də", "dan", "dən", "la", "lə", "lı", "li", "lu", "lü", "lar", "lər", "ları", "ləri", "nın", "nin", "nun", "nün", "sı", "si", "su", "sü", "ya", "yə", "nda", "ndə", "ndan", "ndən", "nı", "ni", "nu", "nü", "nıza", "nizə", "ınıza", "inizə", "una", "ünə", "ımız", "imiz", "ınız", "iniz"],
   da: ["s", "e", "er", "en", "et", "ene", "erne", "ens", "ets"],
   mn: ["ын", "ийн", "ы", "ий", "д", "т", "аар", "ээр", "аас", "ээс", "ууд", "үүд", "уудын", "үүдийн"],
   "pt-BR": ["s", "es"],
@@ -34,7 +34,7 @@ export function deriveGlossaryRoot(term, language) {
   if (!SUFFIXES[language] || !(uzbek ? UZBEK_LOWERCASE_PHRASE : LOWERCASE_PHRASE).test(String(term ?? ""))) return "";
   const words = term.split(/[ \u00a0-]/u);
   const last = words.at(-1);
-  if (last.length < (words.length > 1 ? 4 : 5)) return "";
+  if (last.length < (words.length > 1 ? 4 : language === "az" ? 4 : 5)) return "";
   if (language === "ru" || language === "uk") {
     return term.split(/([ \u00a0-]+)/u).map((word) => {
       if (word.length < 5 || !/^[\p{Ll}]+$/u.test(word)) return word;

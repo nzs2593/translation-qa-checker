@@ -12,9 +12,9 @@ const GUIDE = {
 };
 const CURRENCY_EXAMPLES = {
   en: "$100", ru: "100 ₽", es: "100€ · US$20", "es-AR": "AR$100 · US$20",
-  "uz-Cyrl": "100 USD", "uz-Latn": "100 USD", uk: "€100 · 100\u00a0UAH",
+  "uz-Cyrl": "100 USD · 100\u00a0€", "uz-Latn": "100 USD · 100\u00a0€", uk: "€100 · 100 UAH",
   mn: "€100 · 100MNT", da: "100 kr. · 100 DKK",
-  "pt-BR": "R$\u00a0100 · 100\u00a0BRL", az: "100\u00a0₼ · 850\u00a0$"
+  "pt-BR": "R$ 100 · 100\u00a0BRL", az: "100 ₼ · 850\u00a0$"
 };
 const NOTES = {
   en: { en: "UK English conventions.", ru: "Правила британского английского." },
@@ -23,11 +23,11 @@ const NOTES = {
   "es-AR": { en: "€ and AR$ precede amounts. Distinguish US$ and AR$; do not change currency or amount without instruction.", ru: "€ и AR$ перед суммой. Различайте US$ и AR$; не меняйте валюту или сумму без указания." },
   "uz-Cyrl": { en: "24-hour time; numeric dates use dots; five-digit grouping uses NBSP.", ru: "24-часовое время; даты через точку; разряды от пяти цифр — неразрывный пробел." },
   "uz-Latn": { en: "24-hour time; numeric dates use dots; five-digit grouping uses NBSP.", ru: "24-часовое время; даты через точку; разряды от пяти цифр — неразрывный пробел." },
-  uk: { en: "UAH uses a non-breaking space after the amount; €, $ and ₽ have no space before the amount.", ru: "UAH после суммы через неразрывный пробел; €, $ и ₽ перед суммой без пробела." },
+  uk: { en: "UAH follows the amount with a space in the supplied currency table; €, $ and ₽ precede it without a space.", ru: "В таблице валют UAH после суммы через пробел; €, $ и ₽ перед суммой без пробела." },
   mn: { en: "MNT follows the number without a space; $, € and ₽ precede it.", ru: "MNT после числа без пробела; $, € и ₽ перед числом." },
   da: { en: "Dynamic content, markets and odds may retain English decimal conventions.", ru: "В динамическом контенте, рынках и коэффициентах может сохраняться английский формат дробей." },
-  "pt-BR": { en: "GMT-3 in promotions; convert date too. Use NBSP for R$ and BRL; odds keep a decimal point.", ru: "В акциях GMT-3 с пересчётом даты. Для R$ и BRL нужен неразрывный пробел; коэффициенты сохраняют точку." },
-  az: { en: "₼ and $ follow the amount with a non-breaking space; keep the source currency unless conversion is required.", ru: "₼ и $ ставятся после суммы через неразрывный пробел; не заменяйте валюту оригинала без указания на конвертацию." }
+  "pt-BR": { en: "GMT-3 in promotions; convert date too. The supplied currency table uses R$ 100; ISO BRL follows the amount with NBSP. Odds keep a decimal point.", ru: "В акциях GMT-3 с пересчётом даты. В таблице валют — R$ 100; код BRL после суммы через неразрывный пробел. Коэффициенты с точкой." },
+  az: { en: "₼ follows the amount with a space; $/€/₽ use NBSP. Keep the source currency unless conversion is required.", ru: "₼ после суммы через обычный пробел; $/€/₽ — через неразрывный. Не заменяйте валюту оригинала без указания на конвертацию." }
 };
 
 function exampleDate(profile) {
@@ -36,7 +36,7 @@ function exampleDate(profile) {
 }
 
 function quoteExample(style) {
-  return style === "guillemets" ? "«…»" : style === "uk-single" ? "‘…’" : style === "double" ? '"…"' : "—";
+  return style === "guillemets" ? "«…»" : style === "uk-single" ? "‘…’" : style === "double" ? '"…"' : style === "curly-double" ? "“…”" : "—";
 }
 
 export function initLanguageRulesView({ getLocale }) {
