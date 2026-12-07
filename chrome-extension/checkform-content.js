@@ -1269,14 +1269,23 @@
         (number) => number.index >= end && /^[ \t\u00a0]*$/.test(text.slice(end, number.index)) || number.index + number.raw.length <= start2 && /^[ \t\u00a0]*$/.test(text.slice(number.index + number.raw.length, start2))
       );
     };
+    const targets = targetMatches.map((match, index) => ({
+      match,
+      currency: targetCurrencies[index],
+      number: adjacentNumber(target, targetNumbers, match),
+      used: false
+    }));
     for (let index = 0; index < sourceCurrencies.length; index += 1) {
       const sourceMatch = sourceMatches[index];
-      const targetMatch = targetMatches[index];
       const sourceNumber = adjacentNumber(source, sourceNumbers, sourceMatch);
-      const targetNumber = adjacentNumber(target, targetNumbers, targetMatch);
+      const targetEntry = targets.find((item) => !item.used && sourceNumber && item.number && sameCurrency(sourceCurrencies[index], item.currency, sourceProfile) && sourceNumber.normalized === item.number.normalized) ?? targets.find((item) => !item.used);
+      if (!targetEntry) continue;
+      targetEntry.used = true;
+      const targetMatch = targetEntry.match;
+      const targetNumber = targetEntry.number;
       const sourceRange = location2(Math.min(sourceMatch.index, sourceNumber?.index ?? sourceMatch.index), Math.max(sourceMatch.index + sourceMatch[0].length, sourceNumber ? sourceNumber.index + sourceNumber.raw.length : 0));
       const targetRange = location2(Math.min(targetMatch.index, targetNumber?.index ?? targetMatch.index), Math.max(targetMatch.index + targetMatch[0].length, targetNumber ? targetNumber.index + targetNumber.raw.length : 0));
-      if (!sameCurrency(sourceCurrencies[index], targetCurrencies[index], sourceProfile)) {
+      if (!sameCurrency(sourceCurrencies[index], targetEntry.currency, sourceProfile)) {
         issues.push(createIssue({ error_type: "CURRENCY_CONVERSION_REVIEW", pool: "Currency", severity: "Info", location_in_source: sourceRange, location_in_target: targetRange, explanation: "The currency changes between source and target. Verify the converted amount against the market rules." }));
       } else if (sourceNumber && targetNumber && sourceNumber.normalized !== targetNumber.normalized) {
         issues.push(createIssue({ error_type: "CURRENCY_AMOUNT_MISMATCH", pool: "Currency", severity: "Major", location_in_source: sourceRange, location_in_target: targetRange, explanation: "The currency is unchanged but the numeric amount differs after locale formatting is normalized." }));

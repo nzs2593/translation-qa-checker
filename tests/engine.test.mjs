@@ -47,6 +47,12 @@ const argentineEuro = runRuleEngine({
   sourceLanguage: "en", targetLanguage: "es-AR"
 });
 assert.equal(argentineEuro.some((issue) => issue.error_type === "CURRENCY_FORMAT"), false);
+assert.equal(runRuleEngine({ source: "Prizes: €25 and €50", target: "Prémios: € 50 e € 25",
+  sourceLanguage: "en", targetLanguage: "pt-BR", glossaryRows: [] })
+  .some((issue) => issue.error_type === "CURRENCY_AMOUNT_MISMATCH"), false);
+assert.equal(runRuleEngine({ source: 'Say "hello"', target: "Diga “olá”",
+  sourceLanguage: "en", targetLanguage: "pt-BR", glossaryRows: [] })
+  .some((issue) => issue.error_type === "QUOTATION_STYLE"), false);
 for (const [source, target] of [
   ["11th–20th place: $80", "11.°–20.° puestos: US$80"],
   ["31st–40th place: $40", "31.er–40° puestos: US$40"],
