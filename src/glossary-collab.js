@@ -45,21 +45,14 @@ export function initGlossaryCollab({ onChange, refreshView }) {
   function openDrawer() {
     returnFocus = document.activeElement;
     drawer.classList.add("is-open");
-    drawer.removeAttribute("inert");
     drawer.setAttribute("aria-hidden", "false");
-    backdrop.hidden = false;
-    document.body.classList.add("glossary-drawer-active");
   }
   function closeDrawer() {
     drawer.classList.remove("is-open");
-    drawer.setAttribute("inert", "");
-    drawer.setAttribute("aria-hidden", "true");
-    backdrop.hidden = true;
-    document.body.classList.remove("glossary-drawer-active");
     form.hidden = true;
     returnFocus?.focus?.();
   }
-  drawer.setAttribute("inert", "");
+  drawer.setAttribute("aria-hidden", "false");
   $("glossary-drawer-close").addEventListener("click", closeDrawer);
   backdrop.addEventListener("click", closeDrawer);
   document.addEventListener("keydown", (event) => {

@@ -57,21 +57,21 @@ assert.deepEqual(checkDatesAndTime("20:59 GMT on 25/10/2026", "2026/10/26 04:59 
   sourceProfile: english, targetProfile: getProfile("mn"), targetTimezoneRule: getTimezoneRule("mn")
 }), []);
 for (const [code, sourceDate, expectedOffset, expectedClock] of [
-  ["da", "15/01/2026", 1, "21:59"], ["da", "15/07/2026", 2, "22:59"],
-  ["uk", "15/01/2026", 2, "22:59"], ["uk", "15/07/2026", 3, "23:59"]
+  ["da", "15/01/2026", 1, "21:59"], ["da", "15/07/2026", 1, "21:59"],
+  ["uk", "15/01/2026", 2, "22:59"], ["uk", "15/07/2026", 2, "22:59"]
 ]) {
   const sourceProfile = code === "uk" ? getProfile("ru") : english;
   const sourceClock = code === "uk" ? "23:59 МСК" : "20:59 GMT";
   const date = code === "uk" ? sourceDate.replaceAll("/", ".") : sourceDate;
   const targetDate = sourceDate.replaceAll("/", code === "uk" ? "." : "/");
   const options = { sourceProfile, targetProfile: getProfile(code), targetTimezoneRule: getTimezoneRule(code) };
-  const expected = code === "uk" ? (expectedOffset === 2 ? "22:59" : "23:59") : expectedClock;
+  const expected = code === "uk" ? "22:59" : expectedClock;
   assert.deepEqual(checkDatesAndTime(`${sourceClock} on ${date}`, `${expected} GMT+${expectedOffset} on ${targetDate}`, options), [], `${code} ${date}`);
   assert.equal(checkDatesAndTime(`${sourceClock} on ${date}`, `${expected} GMT+${expectedOffset === 1 ? 2 : 1} on ${targetDate}`, options)[0].error_type, "TIMEZONE_OFFSET_MISMATCH");
 }
 const danishOptions = { sourceProfile: english, targetProfile: getProfile("da"), targetTimezoneRule: getTimezoneRule("da") };
-const danishWinter = { ...getTimezoneRule("da"), season: "winter" };
-const danishSummer = { ...getTimezoneRule("da"), season: "summer" };
+const danishWinter = { mode: "seasonal", zone: "Europe/Copenhagen", label: "GMT", offsetMinutes: 0, season: "winter" };
+const danishSummer = { ...danishWinter, season: "summer" };
 assert.equal(selectedSeasonOffsetMinutes(danishWinter, Date.UTC(2026, 6, 15)), 60);
 assert.equal(selectedSeasonOffsetMinutes({ mode: "seasonal", zone: "Europe/Copenhagen", season: "auto",
   winterOffsetMinutes: 0, summerOffsetMinutes: 180 }, Date.UTC(2026, 0, 15)), 0);
@@ -91,7 +91,7 @@ assert.equal(checkDatesAndTime("20:59 GMT", "17:59 GMT -3", { sourceProfile: eng
 assert.equal(checkDatesAndTime("20:59 GMT", "18:59 GMT-2", { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: arRule })[0].error_type, "TIMEZONE_OFFSET_MISMATCH");
 assert.equal(checkDatesAndTime("20:59 GMT", "17:59 UTC-3", { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: arRule })[0].error_type, "TIMEZONE_LABEL_MISMATCH");
 assert.deepEqual(checkDatesAndTime("09:00 GMT", "12:00 МСК", { sourceProfile: english, targetProfile: getProfile("ru"), targetTimezoneRule: ruRule }), []);
-assert.deepEqual(checkDatesAndTime("12:00 МСК", "09:00 GMT", { sourceProfile: getProfile("ru"), targetProfile: getProfile("uk"), targetTimezoneRule: ukRule }), []);
+assert.deepEqual(checkDatesAndTime("12:00 МСК", "11:00 GMT+2", { sourceProfile: getProfile("ru"), targetProfile: getProfile("uk"), targetTimezoneRule: ukRule }), []);
 assert.deepEqual(checkDatesAndTime("00:30 GMT on 01/03/2028", "21:30 GMT-3 del 29/02/2028", { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: arRule }), []);
 assert.deepEqual(checkDatesAndTime("00:01 GMT on 01/05/2023", "21:01 GMT-3 de 30/04/2023", { sourceProfile: english, targetProfile: getProfile("pt-BR"), targetTimezoneRule: brazilRule }), []);
 assert.equal(parseTemporal("1st July 2026", english).date.month, 7);
@@ -139,10 +139,12 @@ assert.equal(azWrongDate.slice(azDateIssue.location_in_target.start, azDateIssue
 assert.match(issueDescription("ru", azDateIssue), /26\.11\.2026.*25\.11\.2026/);
 assert.equal(checkDatesAndTime(azSource, azCorrect.replace("GMT+4", "GMT +4"), azOptions)[0].error_type, "TIMEZONE_FORMAT");
 const spanishRule = getTimezoneRule("es");
+assert.equal(spanishRule.offsetMinutes, 60);
+const projectSpanishRule = { ...spanishRule, offsetMinutes: -300 };
 const esSource = "20:01 GMT on 16/12/2026 until 00:59 GMT on 14/01/2027";
 const esTarget = "15:01 GMT-5 del 16/12/2026 y 19:59 GMT-5 del 13/01/2027 (20:01 GMT del 16/12/2026 y 00:59 GMT del 14/01/2027)";
-assert.deepEqual(checkDatesAndTime(esSource, esTarget, { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: spanishRule }), []);
-assert.equal(checkDatesAndTime(esSource, esTarget.replace("13/01/2027", "14/01/2027"), { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: spanishRule }).length, 1);
+assert.deepEqual(checkDatesAndTime(esSource, esTarget, { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: projectSpanishRule }), []);
+assert.equal(checkDatesAndTime(esSource, esTarget.replace("13/01/2027", "14/01/2027"), { sourceProfile: english, targetProfile: spanish, targetTimezoneRule: projectSpanishRule }).length, 1);
 assert.deepEqual(checkDatesAndTime("09:00 GMT until 20:59 GMT",
   "17:59 GMT-3 a 06:00 GMT-3", { sourceProfile: english, targetProfile: argentine }), []);
 

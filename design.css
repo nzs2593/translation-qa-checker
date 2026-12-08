@@ -187,6 +187,9 @@ body { background: var(--bg); color: var(--ink); font-family: Inter, "Segoe UI",
 .glossary-tree { background: #fff; }
 .glossary-tree-title, .glossary-table th { background: #f8fafc; }
 .glossary-table td { vertical-align: top; }
+.glossary-view .glossary-table th:nth-child(2), .glossary-view .glossary-table th:nth-child(3) { width: 27%; }
+.glossary-view .glossary-table th:nth-child(4), .glossary-view .glossary-table td:nth-child(4) { display: table-cell; width: 18%; }
+.glossary-view .glossary-table th:last-child { width: 94px; }
 .glossary-table .glossary-term-input { border: 1px solid transparent; background: transparent; padding-left: 2px; font-weight: 600; }
 .glossary-table .glossary-term-input:hover { border-color: #cbd5e1; background: #f8fafc; }
 .glossary-table .glossary-term-input:focus { border-color: #2563eb; background: #fff; }
@@ -213,3 +216,52 @@ body.glossary-drawer-active { overflow: hidden; }
 .gmt-explanation .gmt-note { padding: 8px 0 0; border: 0; background: transparent; }
 @media (max-width: 1100px) { .header-main { gap: 8px; } .header-copy .eyebrow { display: none; } .workspace-tabs { margin-right: 0; } .header-actions { margin-left: auto; } }
 @media (max-width: 760px) { .app-shell { padding-inline: 12px; } .glossary-toolbar { margin-left: 0; } .glossary-browser { grid-template-columns: 140px minmax(0, 1fr); } .workspace-tabs { order: 4; width: 100%; overflow-x: auto; } .header-main .profile-rules:not([hidden]) { order: 5; } }
+
+/* Dictionary: persistent inspector, full alphabetical index and no overlay. */
+.glossary-view { grid-template-columns: 176px minmax(0, 1fr) 302px; grid-template-areas: "head toolbar side" "table table side" "footer footer side" "add add side"; align-items: start; gap: 0; background: #fff; border: 1px solid #e2e8f0; border-top: 0; }
+.glossary-view > .glossary-head { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+.glossary-view > .glossary-head > div:first-child, .glossary-guide-link { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.glossary-view > .glossary-head .glossary-tools { display: grid; width: 100%; gap: 4px; }
+.glossary-view > .glossary-head .glossary-tools label { font-size: 10px; color: #64748b; }
+.glossary-view > .glossary-head #glossary-language { width: 100%; min-width: 0; }
+.glossary-toolbar { min-height: 56px; margin: 0; padding: 9px 12px; border-bottom: 1px solid #e2e8f0; }
+.glossary-toolbar input { max-width: 470px; }
+.glossary-browser { grid-template-columns: 176px minmax(0, 1fr); height: min(78vh, 830px); border: 0; border-radius: 0; }
+.glossary-footer, .glossary-add-form { border-right: 1px solid #e2e8f0; }
+.glossary-add-form { margin: 0; border-left: 0; border-bottom: 0; border-radius: 0; }
+.glossary-drawer-backdrop { display: none !important; }
+.glossary-collab, .glossary-collab.is-open { grid-area: side; position: sticky; top: 58px; right: auto; bottom: auto; width: 100%; height: calc(100dvh - 60px); min-height: 0; padding: 12px; overflow-y: auto; border-left: 1px solid #e2e8f0; box-shadow: none; transform: none; visibility: visible; transition: none; background: #fff; }
+.glossary-collab-head { gap: 8px; padding: 0 0 8px; }
+.glossary-collab-head h3 { margin: 0; font-size: 14px; }
+.glossary-collab-head p { margin: 4px 0 0; font-size: 11px; }
+#glossary-drawer-close { min-width: 24px; min-height: 24px; font-size: 18px; }
+#glossary-new-shared { width: 100%; margin-top: 10px; }
+.glossary-collab-access { grid-template-columns: 1fr 1fr; margin-top: 14px; }
+.glossary-collab-access input { min-width: 0; }
+#glossary-proposal-form { margin-top: 12px; }
+@media (max-width: 1050px) { .glossary-view { grid-template-columns: 150px minmax(0,1fr) 260px; } .glossary-browser { grid-template-columns: 150px minmax(0,1fr); } }
+@media (max-width: 760px) { .glossary-view { grid-template-columns: 135px minmax(0,1fr); grid-template-areas: "head toolbar" "table table" "footer footer" "add add" "side side"; } .glossary-browser { grid-template-columns: 135px minmax(0,1fr); } .glossary-collab, .glossary-collab.is-open { position: static; height: auto; border-top: 1px solid #e2e8f0; border-left: 0; } }
+
+/* GMT editing is explicit and available on every language row. */
+.gmt-table { min-width: 830px; }
+.gmt-table th:nth-child(1) { width: 18%; }
+.gmt-table th:nth-child(2) { width: 14%; }
+.gmt-table th:nth-child(3) { width: 10%; }
+.gmt-table th:nth-child(4) { width: 12%; }
+.gmt-table th:nth-child(5) { width: 38%; }
+.gmt-table th:nth-child(6) { width: 8%; }
+.gmt-table .gmt-example { font: 11px/1.5 "JetBrains Mono", Consolas, monospace; color: #1d4ed8; }
+.gmt-settings-button { min-width: 32px; width: 32px; height: 32px; padding: 0; font-size: 19px; line-height: 1; }
+.gmt-settings-row td { padding: 12px 18px; background: #f8fafc; }
+.gmt-settings-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.gmt-settings-form label { display: grid; gap: 5px; font-size: 11px; color: #475569; }
+.gmt-settings-form select, .gmt-settings-form input { width: 170px; min-height: 34px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font-size: 13px; }
+.gmt-settings-form button[type="submit"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+#history-dialog { width: min(940px, calc(100vw - 32px)); max-height: min(80dvh, 760px); padding: 0; border: 1px solid #cbd5e1; }
+#history-dialog .dialog-heading { padding: 18px 22px; }
+.history-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 22px; border-bottom: 1px solid #e2e8f0; }
+.history-controls label { display: grid; gap: 4px; font-size: 11px; color: #64748b; }
+.history-controls input { min-height: 34px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+.history-controls span { font-size: 12px; color: #475569; }
+.history-table { width: 100%; }
+.history-table td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; font-size: 12px; vertical-align: top; overflow-wrap: anywhere; }

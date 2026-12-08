@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CHECKform</title>
     <link rel="stylesheet" href="styles.css?v=2.24" />
-    <link rel="stylesheet" href="design.css?v=2" />
+    <link rel="stylesheet" href="design.css?v=3" />
   </head>
   <body>
     <main class="app-shell">
@@ -29,6 +29,7 @@
               <button class="locale-button" type="button" data-locale="ru">RU</button>
             </div>
             <button id="error-table-open" type="button">Error table</button>
+            <button id="history-open" type="button">Журнал изменений</button>
             <label class="currency-switch" for="check-currency"><input id="check-currency" type="checkbox" checked /><span id="check-currency-label">Check currency</span></label>
             <button id="reset-workspace" type="button">Start again</button>
             <button type="button" id="export-extension-settings" class="settings-export">Export Chrome settings</button>
@@ -149,9 +150,8 @@
           <input id="glossary-search" type="search" placeholder="Search terms or translations…" autocomplete="off" />
           <span id="glossary-source-rule"></span>
           <span id="glossary-count"></span>
-          <label class="glossary-sort-label" for="glossary-sort">Сортировка <select id="glossary-sort"><option value="id">По номеру</option><option value="source">Оригинал: А–Я</option><option value="source-desc">Оригинал: Я–А</option><option value="target">Перевод: А–Я</option></select></label>
+          <label class="glossary-sort-label" for="glossary-sort">Сортировка <select id="glossary-sort"><option value="source" selected>Оригинал: А–Я</option><option value="source-desc">Оригинал: Я–А</option><option value="target">Перевод: А–Я</option><option value="id">По номеру</option></select></label>
           <div class="glossary-excel-actions"><button type="button" id="glossary-export-xlsx" title="Выгрузить выбранный язык в Excel">↓ Excel</button><label for="glossary-import-xlsx" title="Загрузить изменения для выбранного языка из Excel">↑ Excel</label><input id="glossary-import-xlsx" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden /></div>
-          <button type="button" id="glossary-new-shared" class="glossary-new-shared">+ Новый термин</button>
         </div>
         <form id="glossary-add-form" class="glossary-add-form">
           <span class="glossary-local-label">Личный черновик · только на этом устройстве</span>
@@ -167,8 +167,9 @@
         </div></div>
         <div class="glossary-footer"><span id="glossary-status" role="status"></span></div>
         <div id="glossary-drawer-backdrop" class="glossary-drawer-backdrop" hidden></div>
-        <section class="glossary-collab" aria-label="Совместная работа со словарём" aria-modal="true" role="dialog" aria-hidden="true">
-          <div class="glossary-collab-head"><div><span class="glossary-eyebrow">КОМАНДНЫЙ СЛОВАРЬ</span><h3>Правка термина</h3><p>Выберите перевод, внесите правку и опубликуйте её для команды.</p></div><button type="button" id="glossary-drawer-close" aria-label="Закрыть редактор">×</button></div>
+        <section class="glossary-collab" aria-label="Совместная работа со словарём" role="complementary">
+          <div class="glossary-collab-head"><div><span class="glossary-eyebrow">КОМАНДНЫЙ СЛОВАРЬ</span><h3>Правка термина</h3><p>Выберите перевод, внесите правку и опубликуйте её для команды.</p></div><button type="button" id="glossary-drawer-close" aria-label="Закрыть правку">×</button></div>
+          <button type="button" id="glossary-new-shared" class="glossary-new-shared">+ Новый термин</button>
           <div class="glossary-collab-access"><label>Личный код <input id="glossary-member-code" type="password" autocomplete="off" spellcheck="false" placeholder="Код участника" /></label><button type="button" id="glossary-save-code">Сохранить на этом устройстве</button><button type="button" id="glossary-forget-code">Забыть код</button></div>
           <div id="glossary-import-preview" class="glossary-import-preview" hidden><strong>Импорт Excel</strong><p id="glossary-import-summary"></p><button type="button" id="glossary-import-publish">Опубликовать изменения</button><button type="button" id="glossary-import-cancel">Отмена</button></div>
           <form id="glossary-proposal-form" hidden>
@@ -201,7 +202,7 @@
         </div>
         <div class="glossary-table-scroll">
           <table class="gmt-table">
-            <thead><tr><th id="gmt-language-heading">Target language</th><th id="gmt-source-heading">Usual source</th><th id="gmt-rule-heading">Rule</th><th id="gmt-marker-heading">Marker</th><th id="gmt-offset-heading">Offset from GMT (hours)</th><th>Сезон</th><th id="gmt-example-heading">Пример пересчёта</th></tr></thead>
+            <thead><tr><th id="gmt-language-heading">Target language</th><th id="gmt-source-heading">Usual source</th><th id="gmt-marker-heading">Marker</th><th id="gmt-offset-heading">Offset from GMT (hours)</th><th id="gmt-example-heading">Conversion preview</th><th id="gmt-edit-heading">Settings</th></tr></thead>
             <tbody id="gmt-table-body"></tbody>
           </table>
         </div>
@@ -248,7 +249,6 @@
           <label class="language-rule-exceptions">Исключения для отдельных валют <textarea id="language-rule-currency-rules" rows="3" placeholder="€; после; пробел&#10;USD; перед; без пробела"></textarea><small>Одна строка на валюту. Положение: перед/после. Пробел: без пробела/пробел/неразрывный.</small></label>
           <div class="language-rule-form-footer"><label>Личный код <input id="language-rule-member-code" type="password" autocomplete="off" placeholder="Код участника" /></label><button type="submit">Опубликовать правило</button></div>
         </form>
-        <details class="language-rule-access" id="language-rule-access"><summary>Доступ для новых редакторов</summary><p>Только zakharov.n может создать коды. Каждый код покажется один раз; передайте его участнику лично.</p><label>Ваш код <input id="language-rule-admin-code" type="password" autocomplete="off" placeholder="Код zakharov.n" /></label><div><button type="button" data-invite="afonina.v">Создать код afonina.v</button><button type="button" data-invite="morokhina.i">Создать код morokhina.i</button></div><output id="language-rule-invite-result"></output></details>
         <div class="glossary-table-scroll">
           <table class="language-rules-table">
             <thead><tr><th id="rules-language-heading">Language</th><th id="rules-date-heading">Date</th><th id="rules-number-heading">Numbers</th><th id="rules-currency-heading">Currency</th><th id="rules-percent-heading">Percent</th><th id="rules-quotes-heading">Quotes</th><th id="rules-notes-heading">Exceptions / guide</th><th>Правка</th></tr></thead>
@@ -260,10 +260,15 @@
 
       <footer class="app-footer">
         <span id="footer-copy">Deterministic checks · No LLM · No auto-correction</span>
-        <span class="app-version" id="app-version">CHECKform v2.19</span>
+        <span class="app-version" id="app-version">CHECKform v2.20</span>
         <span id="checked-at">Ready</span>
       </footer>
     </main>
+    <dialog id="history-dialog" aria-labelledby="history-title">
+      <div class="dialog-heading"><div><span class="panel-kicker">CHECKFORM</span><h2 id="history-title">Журнал изменений</h2><p>Кто, когда и что изменил в словаре, GMT и языковых правилах.</p></div><button id="history-close" class="dialog-close" type="button" aria-label="Закрыть">×</button></div>
+      <div class="history-controls"><label>Личный код <input id="history-code" type="password" autocomplete="off" placeholder="Код участника" /></label><button id="history-refresh" type="button">Показать изменения</button><span id="history-status" role="status"></span></div>
+      <div class="error-table-wrap"><table class="history-table"><thead><tr><th>Когда</th><th>Кто</th><th>Раздел</th><th>Объект</th><th>Изменение</th></tr></thead><tbody id="history-body"></tbody></table></div>
+    </dialog>
     <dialog id="error-table-dialog" aria-labelledby="error-table-title">
       <div class="dialog-heading">
         <div>
@@ -282,6 +287,6 @@
         </table>
       </div>
     </dialog>
-    <script defer src="checkform.bundle.js?v=2.28"></script>
+    <script defer src="checkform.bundle.js?v=2.29"></script>
   </body>
 </html>

@@ -140,26 +140,6 @@ export function initLanguageRulesView({ getLocale, onChange = () => {} }) {
     } catch (error) { status.textContent = error.message; }
   });
 
-  $("language-rule-access").addEventListener("click", async (event) => {
-    const button = event.target.closest("button[data-invite]");
-    if (!button) return;
-    const output = $("language-rule-invite-result");
-    const adminCode = $("language-rule-admin-code").value.trim() || memberCode();
-    if (!adminCode || !api) { output.textContent = "Введите ваш личный код и загрузите общие правила."; return; }
-    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    const bytes = crypto.getRandomValues(new Uint8Array(20));
-    const code = [...bytes].map((byte) => alphabet[byte & 31]).join("").match(/.{1,5}/gu).join("-");
-    button.disabled = true;
-    try {
-      const response = await fetch(`${api}/v1/invite`, { method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminCode}` },
-        body: JSON.stringify({ memberId: button.dataset.invite, code }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || `Ошибка ${response.status}`);
-      output.textContent = `${result.memberId}: ${code} · Скопируйте сейчас; код повторно не показывается.`;
-    } catch (error) { output.textContent = error.message; button.disabled = false; }
-  });
-
   refresh(); void refreshShared();
   return { refresh, refreshShared };
 }

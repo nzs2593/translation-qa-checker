@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 export function initGlossaryView({ getLocale, getGoalLanguage, onChange }) {
   const languageSelect = $("glossary-language");
   const search = $("glossary-search");
+  search.value = "";
   const sortSelect = $("glossary-sort");
   const tree = $("glossary-tree");
   const tableBody = $("glossary-table-body");
@@ -21,7 +22,7 @@ export function initGlossaryView({ getLocale, getGoalLanguage, onChange }) {
   }
 
   function populateLanguages() {
-    const previous = languageSelect.value || (getGoalLanguage() === "en" ? "ru" : getGoalLanguage());
+    const previous = languageSelect.value || "ru";
     languageSelect.replaceChildren();
     for (const [code, profile] of Object.entries(LANGUAGE_PROFILES)) {
       if (code === "en") continue;
@@ -223,7 +224,7 @@ export function initGlossaryView({ getLocale, getGoalLanguage, onChange }) {
     if (!row) { refresh(); return false; }
     focusedRowId = String(rowId);
     const source = glossarySourceLanguage(languageSelect.value);
-    search.value = row.terms[GLOSSARY_LANGUAGES[source]] ?? "";
+    search.value = "";
     updateLabels();
     renderRows();
     const button = [...tableBody.querySelectorAll("[data-propose-row]")]

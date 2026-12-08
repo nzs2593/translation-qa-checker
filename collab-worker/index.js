@@ -191,7 +191,8 @@ export default {
       }
       return response({ ...JSON.parse(row.rules_json), lastEditors }, 200, origin);
     }
-    if (request.method !== "POST" || !["/v1/changes", "/v1/timezone-changes", "/v1/bulk-changes", "/v1/language-rule-changes", "/v1/invite"].includes(url.pathname))
+    const historyRequest = request.method === "GET" && url.pathname === "/v1/history";
+    if (!historyRequest && (request.method !== "POST" || !["/v1/changes", "/v1/timezone-changes", "/v1/bulk-changes", "/v1/language-rule-changes"].includes(url.pathname)))
       return response({ error: "Маршрут не найден." }, 404, origin);
     const clientKey = request.headers.get("CF-Connecting-IP") ?? "unknown";
     if (await blocked(env.DB, clientKey)) return response({ error: "Слишком много попыток. Повторите через 15 минут." }, 429, origin);
@@ -207,19 +208,28 @@ export default {
       await recordFailure(env.DB, clientKey);
       return response({ error: "Неверный код участника." }, 401, origin);
     }
+    if (historyRequest) {
+      const tables = [["glossary", "revisions"], ["gmt", "timezone_revisions"], ["rules", "language_rule_revisions"]];
+      const entries = [];
+      for (const [kind, table] of tables) {
+        const rows = await env.DB.prepare(`SELECT version, actor_id, changed_at, change_json FROM ${table} ORDER BY version DESC LIMIT 50`).all();
+        for (const row of rows.results ?? []) {
+          let change = {};
+          try { change = JSON.parse(row.change_json); } catch { /* empty historical revision */ }
+          if (!row.actor_id) continue;
+          entries.push({ kind, version: row.version, actor: row.actor_id, changedAt: row.changed_at,
+            action: change.mode ?? (kind === "gmt" ? "timezone" : "rule"),
+            subject: String(change.sourceTerm ?? change.language ?? change.code ?? "").slice(0, 200),
+            before: String(change.previous?.label ?? change.previous ?? "").slice(0, 200),
+            after: String(change.value ?? (change.rule ? `${change.rule.label} ${change.rule.offsetMinutes / 60}` : null) ?? change.profile?.label ?? "").slice(0, 200),
+            count: Number(change.count) || null });
+        }
+      }
+      entries.sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+      return response({ entries: entries.slice(0, 100) }, 200, origin);
+    }
     let change;
     try { change = await request.json(); } catch { return response({ error: "Ожидается JSON." }, 400, origin); }
-    if (url.pathname === "/v1/invite") {
-      if (member.id !== "zakharov.n" || !["afonina.v", "morokhina.i"].includes(change?.memberId))
-        return response({ error: "Только владелец может выдать этот доступ." }, 403, origin);
-      const invitedCode = cleanCode(change.code);
-      if (!/^[A-HJ-NP-Z2-9]{20,80}$/u.test(invitedCode)) return response({ error: "Неверный формат нового кода." }, 400, origin);
-      try {
-        await env.DB.prepare("INSERT INTO members(id, code_hash, active) VALUES (?, ?, 1)")
-          .bind(change.memberId, await codeHash(invitedCode, env.CODE_PEPPER)).run();
-        return response({ memberId: change.memberId, createdBy: member.id }, 200, origin);
-      } catch { return response({ error: "Участник уже существует или код уже занят." }, 409, origin); }
-    }
     const languageRules = url.pathname === "/v1/language-rule-changes";
     if (languageRules && !LANGUAGE_RULE_EDITORS.has(member.id)) return response({ error: "Нет доступа к языковым правилам." }, 403, origin);
     const timezones = url.pathname === "/v1/timezone-changes";

@@ -229,15 +229,35 @@
   function defaultTimezoneZone(code) {
     return LANGUAGE_PROFILES[code]?.defaultTimezoneZone ?? TIMEZONE_ZONES[code] ?? "Etc/UTC";
   }
-  var DEFAULTS = Object.freeze(Object.fromEntries(Object.keys(LANGUAGE_PROFILES).map((code) => [
-    code,
-    code === "es-AR" || code === "pt-BR" ? { mode: "fixed", label: "GMT", offsetMinutes: -180 } : code === "ru" ? { mode: "fixed", label: "\u041C\u0421\u041A", offsetMinutes: 180 } : code === "az" ? { mode: "fixed", label: "GMT", offsetMinutes: 240 } : code === "uz-Cyrl" || code === "uz-Latn" ? { mode: "fixed", label: "GMT", offsetMinutes: 300 } : code === "mn" ? { mode: "fixed", label: "GMT", offsetMinutes: 480 } : code === "da" ? { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Copenhagen" } : code === "uk" ? { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Kyiv" } : code === "es" ? { mode: "equivalent", label: "GMT", offsetMinutes: 0 } : code === "en" ? { mode: "fixed", label: "GMT", offsetMinutes: 0 } : { mode: "source", label: "GMT", offsetMinutes: 0 }
-  ])));
+  var DEFAULT_OFFSETS = Object.freeze({
+    en: 0,
+    ru: 180,
+    es: 60,
+    "es-AR": -180,
+    "uz-Cyrl": 300,
+    "uz-Latn": 300,
+    uk: 120,
+    mn: 480,
+    da: 60,
+    "pt-BR": -180,
+    az: 240
+  });
+  function fixedDefault(code) {
+    return {
+      mode: "fixed",
+      label: code === "ru" ? "\u041C\u0421\u041A" : "GMT",
+      offsetMinutes: DEFAULT_OFFSETS[code] ?? seasonalOffsetMinutes(defaultTimezoneZone(code), Date.UTC(2026, 11, 8, 12)) ?? 0
+    };
+  }
+  function currentFixedRule(code, rule) {
+    if (!rule || rule.mode === "fixed") return rule ?? fixedDefault(code);
+    return fixedDefault(code);
+  }
   var edits = {};
   var shared = {};
   function setSharedTimezoneRules(data) {
     if (data?.schema !== "checkform-shared-timezones-v1" || !Number.isInteger(data.version) || !data.overrides || typeof data.overrides !== "object" || Array.isArray(data.overrides) || Object.entries(data.overrides).some(([code, rule]) => !(code in LANGUAGE_PROFILES) || !validTimezoneRule(rule))) return false;
-    shared = Object.fromEntries(Object.entries(data.overrides).map(([code, rule]) => [code, { ...rule }]));
+    shared = Object.fromEntries(Object.entries(data.overrides).map(([code, rule]) => [code, currentFixedRule(code, rule)]));
     return true;
   }
   function browserStorage() {
@@ -263,7 +283,7 @@
   function loadTimezoneRules(storage = browserStorage()) {
     try {
       const parsed = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "{}");
-      edits = Object.fromEntries(Object.entries(parsed ?? {}).filter(([code, rule]) => code in LANGUAGE_PROFILES && validTimezoneRule(rule)));
+      edits = Object.fromEntries(Object.entries(parsed ?? {}).filter(([code, rule]) => code in LANGUAGE_PROFILES && validTimezoneRule(rule)).map(([code, rule]) => [code, currentFixedRule(code, rule)]));
     } catch {
       edits = {};
     }
@@ -273,7 +293,7 @@
     return Object.fromEntries(Object.keys(LANGUAGE_PROFILES).map((code) => [code, getTimezoneRule(code)]));
   }
   function getTimezoneRule(code) {
-    return { ...shared[code] ?? edits[code] ?? DEFAULTS[code] ?? { mode: "source", label: "GMT", offsetMinutes: 0 } };
+    return { ...shared[code] ?? edits[code] ?? fixedDefault(code) };
   }
   function formatTimezone(label, offsetMinutes) {
     if (label === "MSK" || label === "\u041C\u0421\u041A") return label;
@@ -1935,6 +1955,7 @@
   function initGlossaryView({ getLocale: getLocale2, getGoalLanguage, onChange }) {
     const languageSelect = $("glossary-language");
     const search = $("glossary-search");
+    search.value = "";
     const sortSelect = $("glossary-sort");
     const tree = $("glossary-tree");
     const tableBody = $("glossary-table-body");
@@ -1947,7 +1968,7 @@
       return { source: glossarySourceLanguage(target), target };
     }
     function populateLanguages() {
-      const previous = languageSelect.value || (getGoalLanguage() === "en" ? "ru" : getGoalLanguage());
+      const previous = languageSelect.value || "ru";
       languageSelect.replaceChildren();
       for (const [code, profile] of Object.entries(LANGUAGE_PROFILES)) {
         if (code === "en") continue;
@@ -2168,7 +2189,7 @@
       }
       focusedRowId = String(rowId);
       const source = glossarySourceLanguage(languageSelect.value);
-      search.value = row.terms[GLOSSARY_LANGUAGES[source]] ?? "";
+      search.value = "";
       updateLabels();
       renderRows();
       const button = [...tableBody.querySelectorAll("[data-propose-row]")].find((item) => item.dataset.proposeRow === String(rowId));
@@ -2521,21 +2542,14 @@
     function openDrawer() {
       returnFocus = document.activeElement;
       drawer.classList.add("is-open");
-      drawer.removeAttribute("inert");
       drawer.setAttribute("aria-hidden", "false");
-      backdrop.hidden = false;
-      document.body.classList.add("glossary-drawer-active");
     }
     function closeDrawer() {
       drawer.classList.remove("is-open");
-      drawer.setAttribute("inert", "");
-      drawer.setAttribute("aria-hidden", "true");
-      backdrop.hidden = true;
-      document.body.classList.remove("glossary-drawer-active");
       form.hidden = true;
       returnFocus?.focus?.();
     }
-    drawer.setAttribute("inert", "");
+    drawer.setAttribute("aria-hidden", "false");
     $2("glossary-drawer-close").addEventListener("click", closeDrawer);
     backdrop.addEventListener("click", closeDrawer);
     document.addEventListener("keydown", (event) => {
@@ -2767,39 +2781,176 @@
 
   // src/gmt-view.js
   var $3 = (id) => document.getElementById(id);
+  var CODE_KEY2 = "checkform-member-code-v1";
+  var MARKERS = ["GMT", "UTC", "\u041C\u0421\u041A", "MSK"];
   function initGmtView({ getLocale: getLocale2, onChange }) {
     const body = $3("gmt-table-body");
     const status = $3("gmt-status");
     const codeInput = $3("gmt-member-code");
-    let api2 = "";
-    let sharedData2 = null;
-    const exampleDate = $3("gmt-example-date");
-    const exampleTime = $3("gmt-example-time");
-    const exampleUtc = () => Date.parse(`${exampleDate.value || "2026-10-25"}T${exampleTime.value || "20:59"}:00Z`);
-    const previewAt = (offsetMinutes) => {
-      const date = new Date(exampleUtc() + offsetMinutes * 6e4);
-      return `${String(date.getUTCDate()).padStart(2, "0")}.${String(date.getUTCMonth() + 1).padStart(2, "0")}.${date.getUTCFullYear()} ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-    };
+    const dateInput = $3("gmt-example-date");
+    const timeInput = $3("gmt-example-time");
+    let api2 = "", sharedData2 = null;
     try {
-      codeInput.value = localStorage.getItem("checkform-member-code-v1") ?? "";
+      codeInput.value = localStorage.getItem(CODE_KEY2) ?? "";
     } catch {
     }
     codeInput.addEventListener("change", () => {
       try {
-        localStorage.setItem("checkform-member-code-v1", codeInput.value.trim());
+        localStorage.setItem(CODE_KEY2, codeInput.value.trim());
       } catch {
       }
     });
+    function preview(offsetMinutes) {
+      const utc = Date.parse(`${dateInput.value || "2026-10-25"}T${timeInput.value || "20:59"}:00Z`);
+      if (!Number.isFinite(utc)) return "\u2014";
+      const date = new Date(utc + offsetMinutes * 6e4);
+      return `${String(date.getUTCDate()).padStart(2, "0")}.${String(date.getUTCMonth() + 1).padStart(2, "0")}.${date.getUTCFullYear()} ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+    }
+    function refresh() {
+      const locale = getLocale2();
+      for (const [id, key] of [
+        ["gmt-tab", "gmtTab"],
+        ["gmt-title", "gmtTitle"],
+        ["gmt-intro", "gmtIntro"],
+        ["gmt-note", "gmtNote"],
+        ["gmt-language-heading", "goalLanguage"],
+        ["gmt-source-heading", "gmtSource"],
+        ["gmt-marker-heading", "gmtMarker"],
+        ["gmt-offset-heading", "gmtOffset"],
+        ["gmt-example-heading", "gmtExample"],
+        ["gmt-examples-title", "gmtExamplesTitle"],
+        ["gmt-examples-copy", "gmtExamplesCopy"]
+      ]) $3(id).textContent = t(locale, key);
+      $3("gmt-edit-heading").textContent = locale === "ru" ? "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438" : "Settings";
+      body.replaceChildren();
+      for (const [code, profile] of Object.entries(LANGUAGE_PROFILES)) {
+        const rule = getTimezoneRule(code);
+        const row = document.createElement("tr");
+        row.dataset.language = code;
+        const cells = Array.from({ length: 6 }, () => document.createElement("td"));
+        cells[0].textContent = profileLabel(locale, code, profile.label);
+        const editor = sharedData2?.lastEditors?.[code];
+        if (editor) {
+          const byline = document.createElement("small");
+          byline.className = "gmt-editor";
+          byline.textContent = `${locale === "ru" ? "\u0418\u0437\u043C\u0435\u043D\u0438\u043B" : "Edited by"}: ${editor.actor} \xB7 ${new Date(editor.changedAt).toLocaleString(locale === "ru" ? "ru-RU" : "en-GB")}`;
+          cells[0].append(byline);
+        }
+        const sourceCode = timezoneSourceLanguage(code);
+        cells[1].textContent = profileLabel(locale, sourceCode, LANGUAGE_PROFILES[sourceCode]?.label ?? "English");
+        cells[2].textContent = rule.label;
+        cells[3].textContent = `${rule.offsetMinutes >= 0 ? "+" : ""}${rule.offsetMinutes / 60}`;
+        cells[4].className = "gmt-example";
+        cells[4].textContent = `${preview(0)} GMT \u2192 ${preview(rule.offsetMinutes)} ${formatTimezone(rule.label, rule.offsetMinutes)}`;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "gmt-settings-button";
+        button.dataset.gmtSettings = code;
+        button.textContent = "\u2699";
+        button.title = `${locale === "ru" ? "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C GMT \u0434\u043B\u044F" : "Edit GMT for"} ${profileLabel(locale, code, profile.label)}`;
+        button.setAttribute("aria-label", button.title);
+        cells[5].append(button);
+        row.append(...cells);
+        body.append(row);
+      }
+    }
+    function openSettings(button) {
+      body.querySelector(".gmt-settings-row")?.remove();
+      const code = button.dataset.gmtSettings;
+      const rule = getTimezoneRule(code);
+      const settingsRow = document.createElement("tr");
+      settingsRow.className = "gmt-settings-row";
+      const cell = document.createElement("td");
+      cell.colSpan = 6;
+      const form = document.createElement("form");
+      form.className = "gmt-settings-form";
+      form.dataset.language = code;
+      const markerLabel = document.createElement("label");
+      markerLabel.textContent = getLocale2() === "ru" ? "\u041C\u0430\u0440\u043A\u0435\u0440 \u0432\u0440\u0435\u043C\u0435\u043D\u0438" : "Time marker";
+      const marker = document.createElement("select");
+      marker.name = "marker";
+      for (const value of MARKERS) marker.add(new Option(value, value));
+      marker.value = rule.label;
+      markerLabel.append(marker);
+      const offsetLabel = document.createElement("label");
+      offsetLabel.textContent = getLocale2() === "ru" ? "\u0421\u0434\u0432\u0438\u0433 \u043E\u0442 GMT, \u0447\u0430\u0441\u044B" : "Offset from GMT, hours";
+      const offset = document.createElement("input");
+      offset.name = "offset";
+      offset.type = "number";
+      offset.min = "-12";
+      offset.max = "14";
+      offset.step = "0.25";
+      offset.required = true;
+      offset.value = String(rule.offsetMinutes / 60);
+      offsetLabel.append(offset);
+      marker.addEventListener("change", () => {
+        if (["\u041C\u0421\u041A", "MSK"].includes(marker.value)) {
+          offset.value = "3";
+          offset.readOnly = true;
+        } else offset.readOnly = false;
+      });
+      marker.dispatchEvent(new Event("change"));
+      const save2 = document.createElement("button");
+      save2.type = "submit";
+      save2.textContent = getLocale2() === "ru" ? "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0434\u043B\u044F \u043A\u043E\u043C\u0430\u043D\u0434\u044B" : "Save for team";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.dataset.gmtCancel = "";
+      cancel.textContent = getLocale2() === "ru" ? "\u041E\u0442\u043C\u0435\u043D\u0430" : "Cancel";
+      form.append(markerLabel, offsetLabel, save2, cancel);
+      cell.append(form);
+      settingsRow.append(cell);
+      button.closest("tr").after(settingsRow);
+      offset.focus();
+    }
+    async function save(form) {
+      const language = form.dataset.language;
+      const label = form.elements.marker.value;
+      const hours = Number(form.elements.offset.value);
+      const offsetMinutes = Math.round(hours * 60);
+      if (!MARKERS.includes(label) || !Number.isFinite(hours) || hours < -12 || hours > 14 || Math.abs(hours * 60 - offsetMinutes) > 1e-3 || ["\u041C\u0421\u041A", "MSK"].includes(label) && offsetMinutes !== 180) {
+        status.textContent = t(getLocale2(), "gmtSaveError");
+        return;
+      }
+      const memberCode2 = codeInput.value.trim();
+      if (!memberCode2 || !api2 || !sharedData2) {
+        status.textContent = "\u0414\u043B\u044F \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438 GMT \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u043B\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0434.";
+        codeInput.focus();
+        return;
+      }
+      const saveButton = form.querySelector('button[type="submit"]');
+      saveButton.disabled = true;
+      status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u044F\u044E \u043F\u0440\u0430\u0432\u0438\u043B\u043E GMT\u2026";
+      try {
+        const response = await fetch(`${api2}/v1/timezone-changes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${memberCode2}` },
+          body: JSON.stringify({ language, rule: { mode: "fixed", label, offsetMinutes }, baseVersion: sharedData2.version })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `\u041E\u0448\u0438\u0431\u043A\u0430 ${response.status}`);
+        try {
+          localStorage.setItem(CODE_KEY2, memberCode2);
+        } catch {
+        }
+        await refreshShared();
+        status.textContent = `GMT \u043E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D \xB7 \u0432\u0435\u0440\u0441\u0438\u044F ${result.version}, \u0430\u0432\u0442\u043E\u0440 ${result.actor}.`;
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        saveButton.disabled = false;
+      }
+    }
     async function refreshShared() {
       try {
-        if (!codeInput.value) codeInput.value = localStorage.getItem("checkform-member-code-v1") ?? "";
-        const configResponse = await fetch(new URL("data/collaboration-config.json", document.baseURI), { cache: "no-store" });
-        const config = configResponse.ok ? await configResponse.json() : {};
+        if (!codeInput.value) codeInput.value = localStorage.getItem(CODE_KEY2) ?? "";
+        const response = await fetch(new URL("data/collaboration-config.json", document.baseURI), { cache: "no-store" });
+        const config = response.ok ? await response.json() : {};
         api2 = /^https:\/\//u.test(config.collabApi ?? "") ? config.collabApi.replace(/\/$/u, "") : "";
         if (!api2) throw new Error("\u041E\u0431\u0449\u0430\u044F \u0442\u0430\u0431\u043B\u0438\u0446\u0430 GMT \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430.");
-        const response = await fetch(`${api2}/v1/timezones`, { cache: "no-store" });
-        if (!response.ok) throw new Error(`\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 GMT: ${response.status}`);
-        const data = await response.json();
+        const rulesResponse = await fetch(`${api2}/v1/timezones`, { cache: "no-store" });
+        if (!rulesResponse.ok) throw new Error(`\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 GMT: ${rulesResponse.status}`);
+        const data = await rulesResponse.json();
         if (!setSharedTimezoneRules(data)) throw new Error("\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430 GMT.");
         sharedData2 = data;
         refresh();
@@ -2811,178 +2962,22 @@
         return false;
       }
     }
-    function refresh() {
-      const locale = getLocale2();
-      for (const [id, key] of [
-        ["gmt-tab", "gmtTab"],
-        ["gmt-title", "gmtTitle"],
-        ["gmt-intro", "gmtIntro"],
-        ["gmt-note", "gmtNote"],
-        ["gmt-language-heading", "goalLanguage"],
-        ["gmt-source-heading", "gmtSource"],
-        ["gmt-rule-heading", "gmtRule"],
-        ["gmt-marker-heading", "gmtMarker"],
-        ["gmt-offset-heading", "gmtOffset"],
-        ["gmt-example-heading", "gmtExample"],
-        ["gmt-examples-title", "gmtExamplesTitle"],
-        ["gmt-examples-copy", "gmtExamplesCopy"]
-      ]) $3(id).textContent = t(locale, key);
-      body.replaceChildren();
-      for (const [code, profile] of Object.entries(LANGUAGE_PROFILES)) {
-        const rule = getTimezoneRule(code);
-        const row = document.createElement("tr");
-        row.dataset.language = code;
-        const language = document.createElement("td");
-        language.textContent = profileLabel(locale, code, profile.label);
-        const lastEditor = sharedData2?.lastEditors?.[code];
-        if (lastEditor) {
-          const byline = document.createElement("small");
-          byline.className = "gmt-editor";
-          byline.textContent = `\u0418\u0437\u043C\u0435\u043D\u0438\u043B: ${lastEditor.actor} \xB7 ${new Date(lastEditor.changedAt).toLocaleString(locale === "ru" ? "ru-RU" : "en-GB")}`;
-          language.append(byline);
-        }
-        const source = document.createElement("td");
-        const sourceCode = timezoneSourceLanguage(code);
-        source.textContent = profileLabel(locale, sourceCode, LANGUAGE_PROFILES[sourceCode]?.label ?? "English");
-        const modeCell = document.createElement("td");
-        const mode = document.createElement("select");
-        mode.dataset.field = "mode";
-        mode.add(new Option(t(locale, "gmtInherit"), "source"));
-        mode.add(new Option(t(locale, "gmtEquivalent"), "equivalent"));
-        mode.add(new Option(t(locale, "gmtFixed"), "fixed"));
-        mode.add(new Option(t(locale, "gmtSeasonal"), "seasonal"));
-        mode.value = rule.mode;
-        modeCell.append(mode);
-        const labelCell = document.createElement("td");
-        const label = document.createElement("select");
-        label.dataset.field = "label";
-        for (const value of ["GMT", "UTC", "\u041C\u0421\u041A", "MSK"]) label.add(new Option(value, value));
-        label.value = rule.label;
-        label.disabled = rule.mode !== "fixed";
-        labelCell.append(label);
-        const offsetCell = document.createElement("td");
-        const offset = document.createElement("input");
-        offset.dataset.field = "offset";
-        offset.type = "number";
-        offset.min = "-12";
-        offset.max = "14";
-        offset.step = "0.25";
-        offset.value = String(rule.offsetMinutes / 60);
-        offset.disabled = false;
-        offset.title = "\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0447\u0438\u0441\u043B\u0430 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0438\u0442 \u043F\u0440\u0430\u0432\u0438\u043B\u043E \u043D\u0430 \u0437\u0430\u0434\u0430\u043D\u043D\u043E\u0435 \u0441\u043C\u0435\u0449\u0435\u043D\u0438\u0435 GMT";
-        offset.setAttribute("aria-label", `${code} \xB7 ${t(locale, "gmtOffset")}`);
-        offsetCell.append(offset);
-        const seasonCell = document.createElement("td");
-        const group = document.createElement("div");
-        group.className = "gmt-season-buttons";
-        for (const [value, caption] of [["auto", "\u0410\u0432\u0442\u043E"], ["summer", "\u041B\u0435\u0442\u043E"], ["winter", "\u0417\u0438\u043C\u0430"]]) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.dataset.season = value;
-          button.textContent = caption;
-          button.setAttribute("aria-pressed", String(rule.mode === "seasonal" && (rule.season ?? "auto") === value));
-          button.title = value === "auto" ? "\u0412\u044B\u0447\u0438\u0441\u043B\u044F\u0442\u044C \u0441\u043C\u0435\u0449\u0435\u043D\u0438\u0435 \u043F\u043E \u0434\u0430\u0442\u0435 \u0438 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u043C\u0443 \u043F\u043E\u044F\u0441\u0443" : `\u041F\u0440\u0438\u043C\u0435\u043D\u044F\u0442\u044C \u0441\u0432\u043E\u0439 ${caption.toLowerCase()} \u0440\u0435\u0436\u0438\u043C`;
-          group.append(button);
-        }
-        seasonCell.append(group);
-        if (rule.mode === "seasonal") {
-          const offsets = document.createElement("div");
-          offsets.className = "gmt-custom-offsets";
-          const southern = /^(?:America\/Argentina\/Buenos_Aires|America\/Sao_Paulo)$/u.test(rule.zone ?? defaultTimezoneZone(code));
-          for (const [season, caption, month] of [["winter", "\u0417\u0438\u043C\u0430", southern ? 6 : 0], ["summer", "\u041B\u0435\u0442\u043E", southern ? 0 : 6]]) {
-            const field = document.createElement("label");
-            field.textContent = `${caption} GMT `;
-            const input = document.createElement("input");
-            input.type = "number";
-            input.step = "0.25";
-            input.min = "-12";
-            input.max = "14";
-            input.dataset.field = `${season}Offset`;
-            input.value = String((rule[`${season}OffsetMinutes`] ?? seasonalOffsetMinutes(rule.zone ?? defaultTimezoneZone(code), Date.UTC(2026, month, 15))) / 60);
-            input.setAttribute("aria-label", `${code} \xB7 ${caption.toLowerCase()} \xB7 GMT \u0447\u0430\u0441\u044B`);
-            field.append(input);
-            offsets.append(field);
-          }
-          seasonCell.append(offsets);
-        }
-        const example = document.createElement("td");
-        example.className = "gmt-example";
-        const winter = rule.mode === "seasonal" ? selectedSeasonOffsetMinutes({ ...rule, season: "winter" }, exampleUtc()) : null;
-        const summer = rule.mode === "seasonal" ? selectedSeasonOffsetMinutes({ ...rule, season: "summer" }, exampleUtc()) : null;
-        const sourcePreview = `${previewAt(0)} GMT`;
-        example.textContent = rule.mode === "seasonal" ? `${sourcePreview} \u2192 ${previewAt(selectedSeasonOffsetMinutes(rule, exampleUtc()))} ${formatTimezone("GMT", selectedSeasonOffsetMinutes(rule, exampleUtc()))} \xB7 \u0437\u0438\u043C\u0430 ${formatTimezone("GMT", winter)}, \u043B\u0435\u0442\u043E ${formatTimezone("GMT", summer)}` : rule.mode === "source" ? `${sourcePreview} \u2192 ${sourcePreview}` : rule.mode === "equivalent" ? `${sourcePreview} \u2194 ${previewAt(180)} \u041C\u0421\u041A` : `${sourcePreview} \u2192 ${previewAt(rule.offsetMinutes)} ${formatTimezone(rule.label, rule.offsetMinutes)}`;
-        row.append(language, source, modeCell, labelCell, offsetCell, seasonCell, example);
-        body.append(row);
-      }
-    }
-    async function saveRow(row, input, requestedSeason = null) {
-      const code = row.dataset.language;
-      const editingFixedOffset = input.dataset.field === "offset";
-      const mode = requestedSeason ? "seasonal" : editingFixedOffset ? "fixed" : row.querySelector('[data-field="mode"]').value;
-      const label = editingFixedOffset && ["MSK", "\u041C\u0421\u041A"].includes(row.querySelector('[data-field="label"]').value) ? "GMT" : row.querySelector('[data-field="label"]').value;
-      const offset = Number(row.querySelector('[data-field="offset"]').value);
-      const next = {
-        mode,
-        label: mode === "seasonal" ? "GMT" : label,
-        offsetMinutes: mode === "seasonal" ? 0 : ["MSK", "\u041C\u0421\u041A"].includes(label) ? 180 : Math.round(offset * 60),
-        ...mode === "seasonal" ? {
-          zone: defaultTimezoneZone(code),
-          season: requestedSeason ?? getTimezoneRule(code).season ?? "auto",
-          winterOffsetMinutes: Math.round(Number(row.querySelector('[data-field="winterOffset"]')?.value ?? seasonalOffsetMinutes(defaultTimezoneZone(code), Date.UTC(2026, ["es-AR", "pt-BR"].includes(code) ? 6 : 0, 15)) / 60) * 60),
-          summerOffsetMinutes: Math.round(Number(row.querySelector('[data-field="summerOffset"]')?.value ?? seasonalOffsetMinutes(defaultTimezoneZone(code), Date.UTC(2026, ["es-AR", "pt-BR"].includes(code) ? 0 : 6, 15)) / 60) * 60)
-        } : {}
-      };
-      if (!Number.isFinite(offset) || mode === "fixed" && !["MSK", "\u041C\u0421\u041A"].includes(label) && Math.abs(offset * 60 - next.offsetMinutes) > 1e-3 || mode === "seasonal" && ["winterOffset", "summerOffset"].some((field) => {
-        const value = row.querySelector(`[data-field="${field}"]`)?.value;
-        return value != null && (!Number.isFinite(Number(value)) || Math.abs(Number(value) * 60 - Math.round(Number(value) * 60)) > 1e-3);
-      })) {
-        status.textContent = t(getLocale2(), "gmtSaveError");
-        refresh();
-        return;
-      }
-      const memberCode2 = codeInput.value.trim();
-      if (!api2 || !sharedData2 || !memberCode2) {
-        status.textContent = "\u0414\u043B\u044F \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043E\u0431\u0449\u0435\u0439 \u0442\u0430\u0431\u043B\u0438\u0446\u044B GMT \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u043B\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0434.";
-        refresh();
-        return;
-      }
-      input.disabled = true;
-      status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u044F\u044E \u043F\u0440\u0430\u0432\u0438\u043B\u043E GMT \u0434\u043B\u044F \u043A\u043E\u043C\u0430\u043D\u0434\u044B\u2026";
-      try {
-        const response = await fetch(`${api2}/v1/timezone-changes`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${memberCode2}` },
-          body: JSON.stringify({ language: code, rule: next, baseVersion: sharedData2.version })
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || `\u041E\u0448\u0438\u0431\u043A\u0430 ${response.status}`);
-        try {
-          localStorage.setItem("checkform-member-code-v1", memberCode2);
-        } catch {
-        }
-        await refreshShared();
-        status.textContent = `\u041F\u0440\u0430\u0432\u0438\u043B\u043E GMT \u043E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D\u043E \xB7 \u0432\u0435\u0440\u0441\u0438\u044F ${result.version}, \u0430\u0432\u0442\u043E\u0440 ${result.actor}.`;
-      } catch (error) {
-        status.textContent = error.message;
-        refresh();
-      } finally {
-        input.disabled = false;
-      }
-    }
-    body.addEventListener("change", (event) => {
-      const input = event.target.closest("select, input");
-      const row = input?.closest("tr[data-language]");
-      if (row) void saveRow(row, input);
-    });
     body.addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-season]");
-      const row = button?.closest("tr[data-language]");
-      if (row && button.getAttribute("aria-pressed") !== "true") void saveRow(row, button, button.dataset.season);
+      const settings = event.target.closest("button[data-gmt-settings]");
+      if (settings) openSettings(settings);
+      if (event.target.closest("button[data-gmt-cancel]")) body.querySelector(".gmt-settings-row")?.remove();
     });
-    exampleDate.addEventListener("change", refresh);
-    exampleTime.addEventListener("change", refresh);
+    body.addEventListener("submit", (event) => {
+      const form = event.target.closest("form.gmt-settings-form");
+      if (form) {
+        event.preventDefault();
+        void save(form);
+      }
+    });
+    dateInput.addEventListener("change", refresh);
+    timeInput.addEventListener("change", refresh);
     refresh();
-    refreshShared();
+    void refreshShared();
     return { refresh, refreshShared };
   }
 
@@ -3014,10 +3009,10 @@
     currencySpace: "language-rule-currency-space",
     defaultTimezoneZone: "language-rule-zone"
   };
-  var CODE_KEY2 = "checkform-member-code-v1";
+  var CODE_KEY3 = "checkform-member-code-v1";
   function memberCode() {
     try {
-      return localStorage.getItem(CODE_KEY2) ?? "";
+      return localStorage.getItem(CODE_KEY3) ?? "";
     } catch {
       return "";
     }
@@ -3184,36 +3179,66 @@ ${date}`,
         status.textContent = error.message;
       }
     });
-    $4("language-rule-access").addEventListener("click", async (event) => {
-      const button = event.target.closest("button[data-invite]");
-      if (!button) return;
-      const output = $4("language-rule-invite-result");
-      const adminCode = $4("language-rule-admin-code").value.trim() || memberCode();
-      if (!adminCode || !api2) {
-        output.textContent = "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0432\u0430\u0448 \u043B\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0434 \u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 \u043E\u0431\u0449\u0438\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430.";
-        return;
-      }
-      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      const bytes = crypto.getRandomValues(new Uint8Array(20));
-      const code = [...bytes].map((byte) => alphabet[byte & 31]).join("").match(/.{1,5}/gu).join("-");
-      button.disabled = true;
-      try {
-        const response = await fetch(`${api2}/v1/invite`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminCode}` },
-          body: JSON.stringify({ memberId: button.dataset.invite, code })
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || `\u041E\u0448\u0438\u0431\u043A\u0430 ${response.status}`);
-        output.textContent = `${result.memberId}: ${code} \xB7 \u0421\u043A\u043E\u043F\u0438\u0440\u0443\u0439\u0442\u0435 \u0441\u0435\u0439\u0447\u0430\u0441; \u043A\u043E\u0434 \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u043E \u043D\u0435 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F.`;
-      } catch (error) {
-        output.textContent = error.message;
-        button.disabled = false;
-      }
-    });
     refresh();
     void refreshShared();
     return { refresh, refreshShared };
+  }
+
+  // src/history-view.js
+  var $5 = (id) => document.getElementById(id);
+  function initHistoryView() {
+    const dialog = $5("history-dialog");
+    const codeInput = $5("history-code");
+    const status = $5("history-status");
+    const body = $5("history-body");
+    async function load() {
+      const code = codeInput.value.trim();
+      if (!code) {
+        status.textContent = "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043B\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0434.";
+        codeInput.focus();
+        return;
+      }
+      status.textContent = "\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E \u0436\u0443\u0440\u043D\u0430\u043B\u2026";
+      try {
+        const configResponse = await fetch(new URL("data/collaboration-config.json", document.baseURI), { cache: "no-store" });
+        const config = configResponse.ok ? await configResponse.json() : {};
+        const api2 = /^https:\/\//u.test(config.collabApi ?? "") ? config.collabApi.replace(/\/$/u, "") : "";
+        if (!api2) throw new Error("\u0416\u0443\u0440\u043D\u0430\u043B \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D.");
+        const response = await fetch(`${api2}/v1/history`, { headers: { Authorization: `Bearer ${code}` }, cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `\u041E\u0448\u0438\u0431\u043A\u0430 ${response.status}`);
+        body.replaceChildren();
+        for (const entry of data.entries ?? []) {
+          const row = document.createElement("tr");
+          const kind = { glossary: "\u0421\u043B\u043E\u0432\u0430\u0440\u044C", gmt: "GMT", rules: "\u042F\u0437\u044B\u043A\u043E\u0432\u044B\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430" }[entry.kind] ?? entry.kind;
+          const change = entry.count ? `${entry.action}: ${entry.count} \u043F\u0440\u0430\u0432\u043E\u043A` : [entry.before, entry.after].filter(Boolean).join(" \u2192 ") || entry.action;
+          for (const value of [new Date(entry.changedAt).toLocaleString("ru-RU"), entry.actor, kind, entry.subject, change]) {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.append(cell);
+          }
+          body.append(row);
+        }
+        status.textContent = `\u041F\u043E\u043A\u0430\u0437\u0430\u043D\u043E ${data.entries?.length ?? 0} \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439.`;
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    }
+    $5("history-open").addEventListener("click", () => {
+      try {
+        codeInput.value = localStorage.getItem("checkform-member-code-v1") ?? "";
+      } catch {
+        codeInput.value = "";
+      }
+      dialog.showModal();
+      if (codeInput.value) void load();
+      else codeInput.focus();
+    });
+    $5("history-refresh").addEventListener("click", () => void load());
+    $5("history-close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
   }
 
   // src/text-segmentation.js
@@ -3237,20 +3262,21 @@ ${date}`,
   }
 
   // src/main.js
-  var $5 = (id) => document.getElementById(id);
-  var sourceLanguage = $5("source-language");
-  var targetLanguage = $5("target-language");
-  var sourceText = $5("source-text");
-  var targetText = $5("target-text");
-  var issuesList = $5("issues-list");
+  var $6 = (id) => document.getElementById(id);
+  var sourceLanguage = $6("source-language");
+  var targetLanguage = $6("target-language");
+  var sourceText = $6("source-text");
+  var targetText = $6("target-text");
+  var issuesList = $6("issues-list");
   var fileInputs = {
-    source: $5("source-file-input"),
-    target: $5("target-file-input")
+    source: $6("source-file-input"),
+    target: $6("target-file-input")
   };
-  var exportPdfButton = $5("export-pdf");
+  var exportPdfButton = $6("export-pdf");
   var pendingFileTexts = { source: null, target: null };
   var rawFileTexts = { source: null, target: null };
   var issuePreferences = /* @__PURE__ */ new Map();
+  initHistoryView();
   var filesCommitted = false;
   var currentIssues = [];
   var currentLocale = getLocale();
@@ -3300,48 +3326,48 @@ ${date}`,
   }
   function applyTranslations() {
     document.documentElement.lang = currentLocale;
-    $5("eyebrow").textContent = t(currentLocale, "eyebrow");
-    $5("app-title").textContent = t(currentLocale, "title");
-    $5("app-subtitle").textContent = t(currentLocale, "subtitle");
-    $5("workspace-grid").setAttribute("aria-label", t(currentLocale, "workspace"));
-    $5("original-label").textContent = t(currentLocale, "original");
-    $5("source-heading").textContent = t(currentLocale, "sourceLanguage");
-    $5("target-language-heading").textContent = t(currentLocale, "goalLanguage");
-    $5("target-heading").textContent = t(currentLocale, "goalLanguage");
-    $5("source-language-label").textContent = t(currentLocale, "sourceLanguage");
-    $5("target-language-label").textContent = t(currentLocale, "goalLanguage");
-    $5("source-language").setAttribute("aria-label", t(currentLocale, "sourceLanguage"));
-    $5("target-language").setAttribute("aria-label", t(currentLocale, "goalLanguage"));
-    $5("source-open-file").textContent = t(currentLocale, "openFile");
-    $5("target-open-file").textContent = t(currentLocale, "openFile");
-    $5("source-drop-hint").textContent = t(currentLocale, "dropOriginal");
-    $5("goal-language-label").textContent = t(currentLocale, "goalLanguage").toUpperCase();
-    $5("target-review-label").textContent = t(currentLocale, "targetReview");
-    $5("profile-copy").textContent = t(currentLocale, "chooseProfile");
-    $5("goal-drop-copy").textContent = t(currentLocale, "dropGoalCopy");
-    $5("goal-drop-hint").textContent = t(currentLocale, "dropGoal");
-    $5("supported-profiles").textContent = t(currentLocale, "supportedProfiles");
-    $5("profiles-count").textContent = t(currentLocale, "profilesCount");
-    $5("issues-label").textContent = t(currentLocale, "issues");
-    $5("review-findings").textContent = t(currentLocale, "reviewFindings");
-    $5("export-pdf").textContent = t(currentLocale, "exportPdf");
-    $5("export-extension-settings").textContent = t(currentLocale, "exportExtensionSettings");
-    $5("footer-copy").textContent = t(currentLocale, "footer");
-    $5("error-table-open").textContent = t(currentLocale, "errorTable");
-    $5("reset-workspace").textContent = t(currentLocale, "startAgain");
-    $5("check-currency-label").textContent = t(currentLocale, "checkCurrency");
-    $5("dock-findings").textContent = t(currentLocale, findingsDocked ? "bottomView" : "sideView");
-    $5("drag-findings").title = t(currentLocale, "dragFindings");
-    $5("drag-findings").setAttribute("aria-label", t(currentLocale, "dragFindings"));
-    $5("error-table-kicker").textContent = currentLocale === "ru" ? "\u0421\u041F\u0420\u0410\u0412\u041E\u0427\u041D\u0418\u041A \u041E\u0428\u0418\u0411\u041E\u041A" : "ERROR REFERENCE";
-    $5("error-table-title").textContent = t(currentLocale, "errorTableTitle");
-    $5("error-table-description").textContent = t(currentLocale, "errorTableDescription");
-    $5("profile-rules-title").textContent = t(currentLocale, "profileRulesTitle");
-    $5("error-table-close").setAttribute("aria-label", t(currentLocale, "close"));
-    $5("error-type-heading").textContent = t(currentLocale, "errorType");
-    $5("pool-heading").textContent = t(currentLocale, "pool");
-    $5("severity-heading").textContent = t(currentLocale, "severity");
-    $5("description-heading").textContent = t(currentLocale, "description");
+    $6("eyebrow").textContent = t(currentLocale, "eyebrow");
+    $6("app-title").textContent = t(currentLocale, "title");
+    $6("app-subtitle").textContent = t(currentLocale, "subtitle");
+    $6("workspace-grid").setAttribute("aria-label", t(currentLocale, "workspace"));
+    $6("original-label").textContent = t(currentLocale, "original");
+    $6("source-heading").textContent = t(currentLocale, "sourceLanguage");
+    $6("target-language-heading").textContent = t(currentLocale, "goalLanguage");
+    $6("target-heading").textContent = t(currentLocale, "goalLanguage");
+    $6("source-language-label").textContent = t(currentLocale, "sourceLanguage");
+    $6("target-language-label").textContent = t(currentLocale, "goalLanguage");
+    $6("source-language").setAttribute("aria-label", t(currentLocale, "sourceLanguage"));
+    $6("target-language").setAttribute("aria-label", t(currentLocale, "goalLanguage"));
+    $6("source-open-file").textContent = t(currentLocale, "openFile");
+    $6("target-open-file").textContent = t(currentLocale, "openFile");
+    $6("source-drop-hint").textContent = t(currentLocale, "dropOriginal");
+    $6("goal-language-label").textContent = t(currentLocale, "goalLanguage").toUpperCase();
+    $6("target-review-label").textContent = t(currentLocale, "targetReview");
+    $6("profile-copy").textContent = t(currentLocale, "chooseProfile");
+    $6("goal-drop-copy").textContent = t(currentLocale, "dropGoalCopy");
+    $6("goal-drop-hint").textContent = t(currentLocale, "dropGoal");
+    $6("supported-profiles").textContent = t(currentLocale, "supportedProfiles");
+    $6("profiles-count").textContent = t(currentLocale, "profilesCount");
+    $6("issues-label").textContent = t(currentLocale, "issues");
+    $6("review-findings").textContent = t(currentLocale, "reviewFindings");
+    $6("export-pdf").textContent = t(currentLocale, "exportPdf");
+    $6("export-extension-settings").textContent = t(currentLocale, "exportExtensionSettings");
+    $6("footer-copy").textContent = t(currentLocale, "footer");
+    $6("error-table-open").textContent = t(currentLocale, "errorTable");
+    $6("reset-workspace").textContent = t(currentLocale, "startAgain");
+    $6("check-currency-label").textContent = t(currentLocale, "checkCurrency");
+    $6("dock-findings").textContent = t(currentLocale, findingsDocked ? "bottomView" : "sideView");
+    $6("drag-findings").title = t(currentLocale, "dragFindings");
+    $6("drag-findings").setAttribute("aria-label", t(currentLocale, "dragFindings"));
+    $6("error-table-kicker").textContent = currentLocale === "ru" ? "\u0421\u041F\u0420\u0410\u0412\u041E\u0427\u041D\u0418\u041A \u041E\u0428\u0418\u0411\u041E\u041A" : "ERROR REFERENCE";
+    $6("error-table-title").textContent = t(currentLocale, "errorTableTitle");
+    $6("error-table-description").textContent = t(currentLocale, "errorTableDescription");
+    $6("profile-rules-title").textContent = t(currentLocale, "profileRulesTitle");
+    $6("error-table-close").setAttribute("aria-label", t(currentLocale, "close"));
+    $6("error-type-heading").textContent = t(currentLocale, "errorType");
+    $6("pool-heading").textContent = t(currentLocale, "pool");
+    $6("severity-heading").textContent = t(currentLocale, "severity");
+    $6("description-heading").textContent = t(currentLocale, "description");
     sourceText.placeholder = t(currentLocale, "sourcePlaceholder");
     targetText.placeholder = t(currentLocale, "targetPlaceholder");
     for (const button of document.querySelectorAll(".locale-button")) {
@@ -3356,7 +3382,7 @@ ${date}`,
     renderErrorTable();
   }
   function renderErrorTable() {
-    const body = $5("error-table-body");
+    const body = $6("error-table-body");
     if (!body) return;
     body.replaceChildren();
     for (const entry of ISSUE_CATALOG) {
@@ -3378,18 +3404,18 @@ ${date}`,
   }
   function updateProfileRulesVisibility() {
     const rules = document.querySelector(".profile-rules");
-    const hasBothTexts = Boolean(sourceText.value.trim() && targetText.value.trim()) && !$5("qa-view").hidden;
+    const hasBothTexts = Boolean(sourceText.value.trim() && targetText.value.trim()) && !$6("qa-view").hidden;
     if (rules) rules.hidden = !hasBothTexts;
-    $5("header-main")?.classList.toggle("has-profile-rules", hasBothTexts);
+    $6("header-main")?.classList.toggle("has-profile-rules", hasBothTexts);
   }
   function syncWorkspaceLayout() {
     const hasBothTexts = Boolean(sourceText.value.trim() && targetText.value.trim());
-    const tools = hasBothTexts ? $5("target-review-tools") : document.querySelector(".language-card .card-tools");
-    for (const id of ["target-language-label", "target-language", "target-open-file", "target-file-input"]) tools.append($5(id));
-    $5("workspace-grid").classList.toggle("both-loaded", hasBothTexts);
+    const tools = hasBothTexts ? $6("target-review-tools") : document.querySelector(".language-card .card-tools");
+    for (const id of ["target-language-label", "target-language", "target-open-file", "target-file-input"]) tools.append($6(id));
+    $6("workspace-grid").classList.toggle("both-loaded", hasBothTexts);
   }
   function renderProfileRules(code) {
-    const body = $5("profile-rules-body");
+    const body = $6("profile-rules-body");
     if (!body) return;
     updateProfileRulesVisibility();
     const profile = LANGUAGE_PROFILES[code] ?? LANGUAGE_PROFILES.en;
@@ -3469,14 +3495,14 @@ ${range.hint}`;
     return html + appendText(cursor, text.length);
   }
   function renderTargetHighlights(text, issues) {
-    const layer = $5("target-highlight-layer");
+    const layer = $6("target-highlight-layer");
     layer.style.setProperty("--paragraph-rule-width", `${Math.max(80, layer.clientWidth - 48)}px`);
     layer.innerHTML = highlightedTextHtml(text, issues);
     layer.scrollTop = targetText.scrollTop;
     layer.scrollLeft = targetText.scrollLeft;
   }
   function renderSourceHighlights(text, issues) {
-    const layer = $5("source-highlight-layer");
+    const layer = $6("source-highlight-layer");
     layer.style.setProperty("--paragraph-rule-width", `${Math.max(80, layer.clientWidth - 48)}px`);
     layer.innerHTML = highlightedTextHtml(text, issues, "location_in_source");
     layer.scrollTop = sourceText.scrollTop;
@@ -3495,10 +3521,10 @@ ${range.hint}`;
     targetText.focus();
     targetText.setSelectionRange(start, end > start ? end : Math.min(start + 1, targetText.value.length));
     requestAnimationFrame(() => {
-      const sourceLayer = $5("source-highlight-layer");
+      const sourceLayer = $6("source-highlight-layer");
       sourceLayer.scrollTop = sourceText.scrollTop;
       sourceLayer.scrollLeft = sourceText.scrollLeft;
-      const layer = $5("target-highlight-layer");
+      const layer = $6("target-highlight-layer");
       layer.scrollTop = targetText.scrollTop;
       layer.scrollLeft = targetText.scrollLeft;
     });
@@ -3513,20 +3539,20 @@ ${range.hint}`;
     const targetLabel = LANGUAGE_PROFILES[targetCode].label;
     glossaryView?.syncLanguage(targetCode);
     renderProfileRules(targetCode);
-    $5("source-heading").textContent = t(currentLocale, "sourceLanguage");
-    $5("target-language-heading").textContent = t(currentLocale, "goalLanguage");
-    $5("target-heading").textContent = t(currentLocale, "goalLanguage");
-    $5("language-state").textContent = targetLanguage.value === "auto" ? targetText.value.trim() ? `${t(currentLocale, "detected")} \xB7 ${detectionReason(targetDetection.reason)}` : t(currentLocale, "waitingForGoal") : t(currentLocale, "manualProfile");
-    $5("source-count").textContent = `${sourceText.value.length} characters`;
-    $5("target-count").textContent = `${targetText.value.length} characters`;
-    const issues = runRuleEngine({ source: sourceText.value, target: targetText.value, sourceLanguage: sourceCode, targetLanguage: targetCode, glossaryRows: getGlossaryRows(), checkCurrency: $5("check-currency").checked });
+    $6("source-heading").textContent = t(currentLocale, "sourceLanguage");
+    $6("target-language-heading").textContent = t(currentLocale, "goalLanguage");
+    $6("target-heading").textContent = t(currentLocale, "goalLanguage");
+    $6("language-state").textContent = targetLanguage.value === "auto" ? targetText.value.trim() ? `${t(currentLocale, "detected")} \xB7 ${detectionReason(targetDetection.reason)}` : t(currentLocale, "waitingForGoal") : t(currentLocale, "manualProfile");
+    $6("source-count").textContent = `${sourceText.value.length} characters`;
+    $6("target-count").textContent = `${targetText.value.length} characters`;
+    const issues = runRuleEngine({ source: sourceText.value, target: targetText.value, sourceLanguage: sourceCode, targetLanguage: targetCode, glossaryRows: getGlossaryRows(), checkCurrency: $6("check-currency").checked });
     currentIssues = issues;
     const includedIssues = issues.filter((issue) => getIssuePreference(issue).included);
     renderTargetHighlights(targetText.value, includedIssues);
     renderSourceHighlights(sourceText.value, includedIssues);
-    $5("issue-summary").textContent = includedIssues.length ? `${findingCount(includedIssues.length)}${includedIssues.length !== issues.length ? ` \xB7 ${issues.length - includedIssues.length} ${t(currentLocale, "excluded")}` : ""}` : issues.length ? `${issues.length} ${t(currentLocale, "excluded")}` : t(currentLocale, "noFindings");
+    $6("issue-summary").textContent = includedIssues.length ? `${findingCount(includedIssues.length)}${includedIssues.length !== issues.length ? ` \xB7 ${issues.length - includedIssues.length} ${t(currentLocale, "excluded")}` : ""}` : issues.length ? `${issues.length} ${t(currentLocale, "excluded")}` : t(currentLocale, "noFindings");
     exportPdfButton.disabled = includedIssues.length === 0;
-    $5("checked-at").textContent = t(currentLocale, "checked", { time: (/* @__PURE__ */ new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+    $6("checked-at").textContent = t(currentLocale, "checked", { time: (/* @__PURE__ */ new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
     issuesList.replaceChildren();
     if (!issues.length) {
       const empty = document.createElement("div");
@@ -3627,7 +3653,7 @@ ${range.hint}`;
   </style></head><body><h1>${escapeHtml(currentLocale === "ru" ? "\u041E\u0442\u0447\u0451\u0442 CHECKform" : "CHECKform Report")}</h1><p class="meta">${escapeHtml(sourceLabel)} \u2192 ${escapeHtml(targetLabel)} \xB7 ${escapeHtml(findingCount(includedIssues.length))}</p><h2>${escapeHtml(currentLocale === "ru" ? "\u0422\u0435\u043A\u0441\u0442 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0430 \u0441 \u043E\u0442\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u043C\u0438 \u043E\u0448\u0438\u0431\u043A\u0430\u043C\u0438" : "Target text with marked findings")}</h2><div class="text">${highlightedTextHtml(targetText.value, includedIssues)}</div><h2>${escapeHtml(currentLocale === "ru" ? "\u041E\u0448\u0438\u0431\u043A\u0438" : "Findings")}</h2><ol>${issueItems}</ol><footer>${escapeHtml(currentLocale === "ru" ? "\u0421\u043E\u0437\u0434\u0430\u043D\u043E CHECKform \xB7 \u041E\u0448\u0438\u0431\u043A\u0438 \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u0442\u043C\u0435\u0447\u0435\u043D\u044B, \u0442\u0435\u043A\u0441\u0442 \u043D\u0435 \u0438\u0441\u043F\u0440\u0430\u0432\u043B\u044F\u043B\u0441\u044F \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438." : "Generated by CHECKform \xB7 Findings are reported only; target text was not auto-corrected.")}</footer></body></html>`;
     const reportWindow = window.open("", "_blank");
     if (!reportWindow) {
-      $5("issue-summary").textContent = t(currentLocale, "noPopup");
+      $6("issue-summary").textContent = t(currentLocale, "noPopup");
       return;
     }
     reportWindow.document.open();
@@ -3655,13 +3681,13 @@ ${range.hint}`;
   }
   async function loadFile(kind, file) {
     if (!file) return;
-    const dropZone = $5(`${kind}-drop-zone`);
+    const dropZone = $6(`${kind}-drop-zone`);
     try {
       rawFileTexts[kind] = await readFile(file);
       pendingFileTexts[kind] = kind === "source" ? selectPrimaryLanguageBlock(rawFileTexts[kind], sourceLanguage.value) : rawFileTexts[kind];
       dropZone.dataset.fileName = file.name;
       const otherKind = kind === "source" ? "target" : "source";
-      const otherDropZone = $5(`${otherKind}-drop-zone`);
+      const otherDropZone = $6(`${otherKind}-drop-zone`);
       if (!filesCommitted && pendingFileTexts.source !== null && pendingFileTexts.target !== null) {
         setTextAreaValue("source", pendingFileTexts.source);
         setTextAreaValue("target", pendingFileTexts.target);
@@ -3684,7 +3710,7 @@ ${range.hint}`;
   }
   for (const kind of ["source", "target"]) {
     const input = fileInputs[kind];
-    const zone = $5(`${kind}-drop-zone`);
+    const zone = $6(`${kind}-drop-zone`);
     input.addEventListener("change", () => loadFile(kind, input.files[0]));
     zone.addEventListener("dragenter", (event) => {
       if (!event.dataTransfer?.types?.includes("Files")) return;
@@ -3729,15 +3755,15 @@ ${range.hint}`;
     setTextAreaValue("source", pendingFileTexts.source);
   });
   targetText.addEventListener("scroll", () => {
-    $5("target-highlight-layer").scrollTop = targetText.scrollTop;
-    $5("target-highlight-layer").scrollLeft = targetText.scrollLeft;
+    $6("target-highlight-layer").scrollTop = targetText.scrollTop;
+    $6("target-highlight-layer").scrollLeft = targetText.scrollLeft;
   });
   sourceText.addEventListener("scroll", () => {
-    $5("source-highlight-layer").scrollTop = sourceText.scrollTop;
-    $5("source-highlight-layer").scrollLeft = sourceText.scrollLeft;
+    $6("source-highlight-layer").scrollTop = sourceText.scrollTop;
+    $6("source-highlight-layer").scrollLeft = sourceText.scrollLeft;
   });
   exportPdfButton.addEventListener("click", () => exportPdf(currentIssues));
-  $5("export-extension-settings").addEventListener("click", () => {
+  $6("export-extension-settings").addEventListener("click", () => {
     const read = (key) => {
       try {
         return JSON.parse(localStorage.getItem(key) ?? "{}");
@@ -3757,58 +3783,58 @@ ${range.hint}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
   });
-  $5("check-currency").addEventListener("change", render);
-  $5("reset-workspace").addEventListener("click", () => {
+  $6("check-currency").addEventListener("change", render);
+  $6("reset-workspace").addEventListener("click", () => {
     clearTimeout(timer);
     for (const kind of ["source", "target"]) {
       fileInputs[kind].value = "";
       pendingFileTexts[kind] = null;
       rawFileTexts[kind] = null;
-      const zone = $5(`${kind}-drop-zone`);
+      const zone = $6(`${kind}-drop-zone`);
       delete zone.dataset.fileName;
       delete zone.dataset.fileStatus;
       delete zone.dataset.fileError;
     }
     filesCommitted = false;
     issuePreferences.clear();
-    $5("check-currency").checked = true;
+    $6("check-currency").checked = true;
     setFindingsDocked(true);
-    $5("qa-view").style.removeProperty("--findings-width");
+    $6("qa-view").style.removeProperty("--findings-width");
     sourceLanguage.value = "auto";
     targetLanguage.value = "auto";
     sourceText.value = "";
     targetText.value = "";
     sourceText.scrollTop = targetText.scrollTop = 0;
-    $5("check-tab").click();
+    $6("check-tab").click();
     render();
   });
   function setFindingsDocked(docked) {
     findingsDocked = docked;
-    $5("qa-view").classList.toggle("findings-docked", findingsDocked);
-    $5("dock-resizer").hidden = !findingsDocked;
-    $5("dock-findings").setAttribute("aria-pressed", String(findingsDocked));
-    $5("dock-findings").textContent = t(currentLocale, findingsDocked ? "bottomView" : "sideView");
+    $6("qa-view").classList.toggle("findings-docked", findingsDocked);
+    $6("dock-resizer").hidden = !findingsDocked;
+    $6("dock-findings").setAttribute("aria-pressed", String(findingsDocked));
+    $6("dock-findings").textContent = t(currentLocale, findingsDocked ? "bottomView" : "sideView");
   }
   setFindingsDocked(true);
-  $5("dock-findings").addEventListener("click", () => setFindingsDocked(!findingsDocked));
-  $5("drag-findings").addEventListener("pointerdown", (event) => {
+  $6("dock-findings").addEventListener("click", () => setFindingsDocked(!findingsDocked));
+  $6("drag-findings").addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
-    const handle = $5("drag-findings");
+    const handle = $6("drag-findings");
     handle.setPointerCapture(event.pointerId);
     const origin = { x: event.clientX, y: event.clientY };
     let moved = false;
     const move = (pointer) => {
       moved ||= Math.hypot(pointer.clientX - origin.x, pointer.clientY - origin.y) > 8;
-      $5("qa-view").classList.toggle("dragging-findings", moved);
+      $6("qa-view").classList.toggle("dragging-findings", moved);
     };
     const stop = (pointer) => {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", stop);
       handle.removeEventListener("pointercancel", stop);
-      $5("qa-view").classList.remove("dragging-findings");
+      $6("qa-view").classList.remove("dragging-findings");
       if (!moved || pointer.type === "pointercancel") return;
-      const bounds = $5("qa-view").getBoundingClientRect();
-      const editors = $5("workspace-grid").getBoundingClientRect();
+      const bounds = $6("qa-view").getBoundingClientRect();
+      const editors = $6("workspace-grid").getBoundingClientRect();
       const toSide = pointer.clientX > bounds.left + bounds.width * 0.58 && pointer.clientY < editors.bottom;
       setFindingsDocked(toSide);
     };
@@ -3816,20 +3842,20 @@ ${range.hint}`;
     handle.addEventListener("pointerup", stop);
     handle.addEventListener("pointercancel", stop);
   });
-  $5("drag-findings").addEventListener("keydown", (event) => {
+  $6("drag-findings").addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       setFindingsDocked(!findingsDocked);
     }
   });
-  var dockResizer = $5("dock-resizer");
+  var dockResizer = $6("dock-resizer");
   dockResizer.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     dockResizer.setPointerCapture(event.pointerId);
     const move = (pointer) => {
-      const bounds = $5("qa-view").getBoundingClientRect();
+      const bounds = $6("qa-view").getBoundingClientRect();
       const width = Math.max(260, Math.min(bounds.width * 0.42, bounds.right - pointer.clientX));
-      $5("qa-view").style.setProperty("--findings-width", `${width}px`);
+      $6("qa-view").style.setProperty("--findings-width", `${width}px`);
     };
     const stop = () => {
       dockResizer.removeEventListener("pointermove", move);
@@ -3840,7 +3866,7 @@ ${range.hint}`;
     dockResizer.addEventListener("pointerup", stop);
     dockResizer.addEventListener("pointercancel", stop);
   });
-  for (const [layer, textarea] of [[$5("target-highlight-layer"), targetText], [$5("source-highlight-layer"), sourceText]]) {
+  for (const [layer, textarea] of [[$6("target-highlight-layer"), targetText], [$6("source-highlight-layer"), sourceText]]) {
     layer.addEventListener("pointerdown", (event) => {
       const mark = event.target.closest("mark[data-start]");
       if (!mark) return;
@@ -3857,12 +3883,12 @@ ${range.hint}`;
       render();
     });
   }
-  var errorTableDialog = $5("error-table-dialog");
-  $5("error-table-open").addEventListener("click", () => {
+  var errorTableDialog = $6("error-table-dialog");
+  $6("error-table-open").addEventListener("click", () => {
     renderErrorTable();
     errorTableDialog.showModal();
   });
-  $5("error-table-close").addEventListener("click", () => errorTableDialog.close());
+  $6("error-table-close").addEventListener("click", () => errorTableDialog.close());
   errorTableDialog.addEventListener("click", (event) => {
     if (event.target === errorTableDialog) errorTableDialog.close();
   });
@@ -3882,10 +3908,10 @@ ${range.hint}`;
   for (const tab of document.querySelectorAll(".workspace-tab")) {
     tab.addEventListener("click", () => {
       const view = tab.dataset.view;
-      $5("qa-view").hidden = view !== "check";
-      $5("glossary-view").hidden = view !== "glossary";
-      $5("gmt-view").hidden = view !== "gmt";
-      $5("language-rules-view").hidden = view !== "rules";
+      $6("qa-view").hidden = view !== "check";
+      $6("glossary-view").hidden = view !== "glossary";
+      $6("gmt-view").hidden = view !== "gmt";
+      $6("language-rules-view").hidden = view !== "rules";
       updateProfileRulesVisibility();
       for (const button of document.querySelectorAll(".workspace-tab")) {
         const active = button === tab;
@@ -3907,10 +3933,10 @@ ${range.hint}`;
   applyTranslations();
   render();
   var glossaryLink = new URLSearchParams(location.search);
-  if (glossaryLink.get("view") === "gmt") $5("gmt-tab").click();
-  if (glossaryLink.get("view") === "rules") $5("language-rules-tab").click();
+  if (glossaryLink.get("view") === "gmt") $6("gmt-tab").click();
+  if (glossaryLink.get("view") === "rules") $6("language-rules-tab").click();
   if (glossaryLink.get("view") === "glossary") {
-    $5("glossary-tab").click();
+    $6("glossary-tab").click();
     if (glossaryLink.has("row")) glossaryView.focusRow(glossaryLink.get("row"), glossaryLink.get("lang") || "ru");
     else if (glossaryLink.has("lang")) glossaryView.syncLanguage(glossaryLink.get("lang"));
   }

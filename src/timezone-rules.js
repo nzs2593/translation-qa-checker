@@ -10,18 +10,17 @@ export const TIMEZONE_ZONES = Object.freeze({
 export function defaultTimezoneZone(code) {
   return LANGUAGE_PROFILES[code]?.defaultTimezoneZone ?? TIMEZONE_ZONES[code] ?? "Etc/UTC";
 }
-const DEFAULTS = Object.freeze(Object.fromEntries(Object.keys(LANGUAGE_PROFILES).map((code) => [code,
-  code === "es-AR" || code === "pt-BR" ? { mode: "fixed", label: "GMT", offsetMinutes: -180 }
-    : code === "ru" ? { mode: "fixed", label: "МСК", offsetMinutes: 180 }
-      : code === "az" ? { mode: "fixed", label: "GMT", offsetMinutes: 240 }
-      : code === "uz-Cyrl" || code === "uz-Latn" ? { mode: "fixed", label: "GMT", offsetMinutes: 300 }
-      : code === "mn" ? { mode: "fixed", label: "GMT", offsetMinutes: 480 }
-      : code === "da" ? { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Copenhagen" }
-      : code === "uk" ? { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Kyiv" }
-      : code === "es" ? { mode: "equivalent", label: "GMT", offsetMinutes: 0 }
-        : code === "en" ? { mode: "fixed", label: "GMT", offsetMinutes: 0 }
-        : { mode: "source", label: "GMT", offsetMinutes: 0 }
-])));
+const DEFAULT_OFFSETS = Object.freeze({ en: 0, ru: 180, es: 60, "es-AR": -180,
+  "uz-Cyrl": 300, "uz-Latn": 300, uk: 120, mn: 480, da: 60, "pt-BR": -180, az: 240 });
+function fixedDefault(code) {
+  return { mode: "fixed", label: code === "ru" ? "МСК" : "GMT",
+    offsetMinutes: DEFAULT_OFFSETS[code] ?? seasonalOffsetMinutes(defaultTimezoneZone(code), Date.UTC(2026, 11, 8, 12)) ?? 0 };
+}
+function currentFixedRule(code, rule) {
+  if (!rule || rule.mode === "fixed") return rule ?? fixedDefault(code);
+  // Older published seasonal/equivalent rows remain readable, but the live workspace uses a manual fixed offset.
+  return fixedDefault(code);
+}
 
 let edits = {};
 let shared = {};
@@ -30,7 +29,7 @@ export function setSharedTimezoneRules(data) {
   if (data?.schema !== "checkform-shared-timezones-v1" || !Number.isInteger(data.version) ||
       !data.overrides || typeof data.overrides !== "object" || Array.isArray(data.overrides) ||
       Object.entries(data.overrides).some(([code, rule]) => !(code in LANGUAGE_PROFILES) || !validTimezoneRule(rule))) return false;
-  shared = Object.fromEntries(Object.entries(data.overrides).map(([code, rule]) => [code, { ...rule }]));
+  shared = Object.fromEntries(Object.entries(data.overrides).map(([code, rule]) => [code, currentFixedRule(code, rule)]));
   return true;
 }
 
@@ -59,7 +58,7 @@ export function loadTimezoneRules(storage = browserStorage()) {
   try {
     const parsed = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "{}");
     edits = Object.fromEntries(Object.entries(parsed ?? {}).filter(([code, rule]) =>
-      code in LANGUAGE_PROFILES && validTimezoneRule(rule)));
+      code in LANGUAGE_PROFILES && validTimezoneRule(rule)).map(([code, rule]) => [code, currentFixedRule(code, rule)]));
   } catch { edits = {}; }
   return getTimezoneRules();
 }
@@ -69,7 +68,7 @@ export function getTimezoneRules() {
 }
 
 export function getTimezoneRule(code) {
-  return { ...(shared[code] ?? edits[code] ?? DEFAULTS[code] ?? { mode: "source", label: "GMT", offsetMinutes: 0 }) };
+  return { ...(shared[code] ?? edits[code] ?? fixedDefault(code)) };
 }
 
 export function updateTimezoneRule(code, rule, storage = browserStorage()) {
