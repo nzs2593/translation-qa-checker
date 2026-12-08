@@ -1,4 +1,4 @@
-export const LANGUAGE_PROFILES = Object.freeze({
+export const BASE_LANGUAGE_PROFILES = Object.freeze({
   "en": {
     label: "English", dateOrder: "DMY", dateFormat: "DD/MM/YYYY", dateSeparator: "/", decimal: ".", grouping: ",", percentSpace: false,
     quoteStyle: "uk-single", currencyPlacement: "prefix", currencySpace: "", defaultTimezone: null,
@@ -53,6 +53,35 @@ export const LANGUAGE_PROFILES = Object.freeze({
     currencyRules: { "€": { placement: "suffix", space: "nbsp" }, "$": { placement: "suffix", space: "nbsp" }, "₽": { placement: "suffix", space: "nbsp" } }
   }
 });
+
+export const LANGUAGE_PROFILES = { ...BASE_LANGUAGE_PROFILES };
+const PROFILE_FIELDS = ["label", "dateOrder", "dateFormat", "dateSeparator", "decimal", "grouping", "percentSpace", "quoteStyle", "currencyPlacement", "currencySpace", "defaultTimezone", "defaultTimezoneZone", "preferredTimezoneOffsetMinutes", "currencyRules"];
+
+export function validLanguageProfile(profile) {
+  if (!profile || typeof profile !== "object" || Array.isArray(profile) || Object.keys(profile).some((key) => !PROFILE_FIELDS.includes(key))) return false;
+  if (typeof profile.label !== "string" || !profile.label.trim() || profile.label.length > 80 ||
+    !["DMY", "MDY", "YMD"].includes(profile.dateOrder) || typeof profile.dateFormat !== "string" || profile.dateFormat.length > 30 ||
+    !["/", ".", "-"].includes(profile.dateSeparator) || ![".", ","].includes(profile.decimal) ||
+    ![".", ",", "nbsp", " "].includes(profile.grouping) || profile.grouping === profile.decimal ||
+    typeof profile.percentSpace !== "boolean" || ![null, "guillemets", "uk-single", "double", "curly-double"].includes(profile.quoteStyle) ||
+    !["prefix", "suffix"].includes(profile.currencyPlacement) || !["", " ", "nbsp"].includes(profile.currencySpace) ||
+    !(profile.defaultTimezone === null || typeof profile.defaultTimezone === "string" && profile.defaultTimezone.length <= 30) ||
+    !(profile.defaultTimezoneZone == null || typeof profile.defaultTimezoneZone === "string" && /^[A-Za-z_]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?$/u.test(profile.defaultTimezoneZone)) ||
+    !(profile.preferredTimezoneOffsetMinutes == null || Number.isInteger(profile.preferredTimezoneOffsetMinutes) && Math.abs(profile.preferredTimezoneOffsetMinutes) <= 840)) return false;
+  return profile.currencyRules == null || typeof profile.currencyRules === "object" && !Array.isArray(profile.currencyRules) &&
+    Object.entries(profile.currencyRules).length <= 50 && Object.entries(profile.currencyRules).every(([marker, rule]) =>
+      marker.length <= 10 && ["prefix", "suffix"].includes(rule?.placement) && ["", " ", "nbsp"].includes(rule?.space));
+}
+
+export function setSharedLanguageRules(data) {
+  if (data?.schema !== "checkform-shared-language-rules-v1" || !Number.isInteger(data.version) ||
+    !data.profiles || typeof data.profiles !== "object" || Array.isArray(data.profiles) ||
+    Object.entries(data.profiles).length > 100 || Object.entries(data.profiles).some(([code, profile]) =>
+      !/^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/u.test(code) || !validLanguageProfile(profile))) return false;
+  for (const code of Object.keys(LANGUAGE_PROFILES)) if (!(code in BASE_LANGUAGE_PROFILES)) delete LANGUAGE_PROFILES[code];
+  Object.assign(LANGUAGE_PROFILES, BASE_LANGUAGE_PROFILES, data.profiles);
+  return true;
+}
 
 export function getProfile(code) {
   return LANGUAGE_PROFILES[code] ?? LANGUAGE_PROFILES.en;

@@ -38,7 +38,7 @@
   }
 
   // src/profiles.js
-  var LANGUAGE_PROFILES = Object.freeze({
+  var BASE_LANGUAGE_PROFILES = Object.freeze({
     "en": {
       label: "English",
       dateOrder: "DMY",
@@ -193,6 +193,19 @@
       currencyRules: { "\u20AC": { placement: "suffix", space: "nbsp" }, "$": { placement: "suffix", space: "nbsp" }, "\u20BD": { placement: "suffix", space: "nbsp" } }
     }
   });
+  var LANGUAGE_PROFILES = { ...BASE_LANGUAGE_PROFILES };
+  var PROFILE_FIELDS = ["label", "dateOrder", "dateFormat", "dateSeparator", "decimal", "grouping", "percentSpace", "quoteStyle", "currencyPlacement", "currencySpace", "defaultTimezone", "defaultTimezoneZone", "preferredTimezoneOffsetMinutes", "currencyRules"];
+  function validLanguageProfile(profile) {
+    if (!profile || typeof profile !== "object" || Array.isArray(profile) || Object.keys(profile).some((key) => !PROFILE_FIELDS.includes(key))) return false;
+    if (typeof profile.label !== "string" || !profile.label.trim() || profile.label.length > 80 || !["DMY", "MDY", "YMD"].includes(profile.dateOrder) || typeof profile.dateFormat !== "string" || profile.dateFormat.length > 30 || !["/", ".", "-"].includes(profile.dateSeparator) || ![".", ","].includes(profile.decimal) || ![".", ",", "nbsp", " "].includes(profile.grouping) || profile.grouping === profile.decimal || typeof profile.percentSpace !== "boolean" || ![null, "guillemets", "uk-single", "double", "curly-double"].includes(profile.quoteStyle) || !["prefix", "suffix"].includes(profile.currencyPlacement) || !["", " ", "nbsp"].includes(profile.currencySpace) || !(profile.defaultTimezone === null || typeof profile.defaultTimezone === "string" && profile.defaultTimezone.length <= 30) || !(profile.defaultTimezoneZone == null || typeof profile.defaultTimezoneZone === "string" && /^[A-Za-z_]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?$/u.test(profile.defaultTimezoneZone)) || !(profile.preferredTimezoneOffsetMinutes == null || Number.isInteger(profile.preferredTimezoneOffsetMinutes) && Math.abs(profile.preferredTimezoneOffsetMinutes) <= 840)) return false;
+    return profile.currencyRules == null || typeof profile.currencyRules === "object" && !Array.isArray(profile.currencyRules) && Object.entries(profile.currencyRules).length <= 50 && Object.entries(profile.currencyRules).every(([marker, rule]) => marker.length <= 10 && ["prefix", "suffix"].includes(rule?.placement) && ["", " ", "nbsp"].includes(rule?.space));
+  }
+  function setSharedLanguageRules(data) {
+    if (data?.schema !== "checkform-shared-language-rules-v1" || !Number.isInteger(data.version) || !data.profiles || typeof data.profiles !== "object" || Array.isArray(data.profiles) || Object.entries(data.profiles).length > 100 || Object.entries(data.profiles).some(([code, profile]) => !/^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/u.test(code) || !validLanguageProfile(profile))) return false;
+    for (const code of Object.keys(LANGUAGE_PROFILES)) if (!(code in BASE_LANGUAGE_PROFILES)) delete LANGUAGE_PROFILES[code];
+    Object.assign(LANGUAGE_PROFILES, BASE_LANGUAGE_PROFILES, data.profiles);
+    return true;
+  }
   function getProfile(code) {
     return LANGUAGE_PROFILES[code] ?? LANGUAGE_PROFILES.en;
   }
@@ -220,7 +233,7 @@
   var edits = {};
   var shared = {};
   function setSharedTimezoneRules(data) {
-    if (data?.schema !== "checkform-shared-timezones-v1" || !Number.isInteger(data.version) || !data.overrides || typeof data.overrides !== "object" || Array.isArray(data.overrides) || Object.entries(data.overrides).some(([code, rule]) => !(code in DEFAULTS) || !validTimezoneRule(rule))) return false;
+    if (data?.schema !== "checkform-shared-timezones-v1" || !Number.isInteger(data.version) || !data.overrides || typeof data.overrides !== "object" || Array.isArray(data.overrides) || Object.entries(data.overrides).some(([code, rule]) => !(code in LANGUAGE_PROFILES) || !validTimezoneRule(rule))) return false;
     shared = Object.fromEntries(Object.entries(data.overrides).map(([code, rule]) => [code, { ...rule }]));
     return true;
   }
@@ -232,22 +245,29 @@
     }
   }
   function validTimezoneRule(rule) {
-    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || Object.values(TIMEZONE_ZONES).includes(rule.zone) && [rule.winterOffsetMinutes, rule.summerOffsetMinutes].every((value) => value == null || Number.isInteger(value) && value >= -720 && value <= 840) && (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
+    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || typeof rule.zone === "string" && (() => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: rule.zone });
+        return true;
+      } catch {
+        return false;
+      }
+    })() && [rule.winterOffsetMinutes, rule.summerOffsetMinutes].every((value) => value == null || Number.isInteger(value) && value >= -720 && value <= 840) && (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
   }
   function loadTimezoneRules(storage = browserStorage()) {
     try {
       const parsed = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "{}");
-      edits = Object.fromEntries(Object.entries(parsed ?? {}).filter(([code, rule]) => code in DEFAULTS && validTimezoneRule(rule)));
+      edits = Object.fromEntries(Object.entries(parsed ?? {}).filter(([code, rule]) => code in LANGUAGE_PROFILES && validTimezoneRule(rule)));
     } catch {
       edits = {};
     }
     return getTimezoneRules();
   }
   function getTimezoneRules() {
-    return Object.fromEntries(Object.entries(DEFAULTS).map(([code, rule]) => [code, { ...shared[code] ?? edits[code] ?? rule }]));
+    return Object.fromEntries(Object.keys(LANGUAGE_PROFILES).map((code) => [code, getTimezoneRule(code)]));
   }
   function getTimezoneRule(code) {
-    return { ...shared[code] ?? edits[code] ?? DEFAULTS[code] ?? DEFAULTS.en };
+    return { ...shared[code] ?? edits[code] ?? DEFAULTS[code] ?? { mode: "source", label: "GMT", offsetMinutes: 0 } };
   }
   function formatTimezone(label, offsetMinutes) {
     if (label === "MSK" || label === "\u041C\u0421\u041A") return label;
@@ -266,11 +286,21 @@
   }
   function selectedSeasonOffsetMinutes(rule, utcMillis) {
     if (!Number.isFinite(utcMillis)) return null;
-    if (!rule?.season || rule.season === "auto") return seasonalOffsetMinutes(rule.zone, utcMillis);
+    if (!rule?.season || rule.season === "auto") {
+      const actual = seasonalOffsetMinutes(rule.zone, utcMillis);
+      if (actual == null) return null;
+      const year2 = new Date(utcMillis).getUTCFullYear();
+      const southern2 = /^(?:America\/Argentina\/Buenos_Aires|America\/Sao_Paulo)$/u.test(rule.zone);
+      const summer = seasonalOffsetMinutes(rule.zone, Date.UTC(year2, southern2 ? 0 : 6, 15, 12));
+      const winter = seasonalOffsetMinutes(rule.zone, Date.UTC(year2, southern2 ? 6 : 0, 15, 12));
+      const manual2 = summer !== winter && actual === summer ? rule.summerOffsetMinutes : rule.winterOffsetMinutes;
+      return Number.isInteger(manual2) ? manual2 : actual;
+    }
     const manual = rule.season === "summer" ? rule.summerOffsetMinutes : rule.winterOffsetMinutes;
     if (Number.isInteger(manual)) return manual;
     const year = new Date(utcMillis).getUTCFullYear();
-    return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? 6 : 0, 15, 12));
+    const southern = /^(?:America\/Argentina\/Buenos_Aires|America\/Sao_Paulo)$/u.test(rule.zone);
+    return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? southern ? 0 : 6 : southern ? 6 : 0, 15, 12));
   }
   function expectedTimezone(rule, sourceTimezone, utcMillis = null) {
     return rule?.mode === "fixed" ? { label: rule.label, offsetMinutes: rule.offsetMinutes } : rule?.mode === "seasonal" && Number.isFinite(utcMillis) ? { label: rule.label, offsetMinutes: selectedSeasonOffsetMinutes(rule, utcMillis) } : rule?.mode === "source" && sourceTimezone ? { label: sourceTimezone.name, offsetMinutes: sourceTimezone.offsetMinutes } : null;
@@ -1172,10 +1202,6 @@
     if (trailing) issues.push(createIssue({ error_type: "TRAILING_SPACE", pool: "Spacing", severity: "Minor", location_in_target: location2(trailing.index, trailing.index + trailing[0].length), explanation: "Target contains a space at the end of a line." }));
     const beforePunctuation = target.match(/[ \t]+[,.!?;:]/);
     if (beforePunctuation) issues.push(createIssue({ error_type: "SPACE_BEFORE_PUNCTUATION", pool: "Spacing", severity: "Minor", location_in_target: location2(beforePunctuation.index, beforePunctuation.index + beforePunctuation[0].length), explanation: "There is an unnecessary space before punctuation." }));
-    if (targetProfile.grouping === "nbsp") {
-      const regularGrouped = target.match(/\d \d{3}(?: \d{3})*/);
-      if (regularGrouped) issues.push(createIssue({ error_type: "NON_BREAKING_SPACE", pool: "Spacing", severity: "Minor", location_in_target: location2(regularGrouped.index, regularGrouped.index + regularGrouped[0].length), explanation: "Digit groups should use a non-breaking space in this language profile." }));
-    }
   }
   function addTimeFormatChecks(target, targetProfile, issues) {
     if (!["en", "es", "uz"].includes(targetProfile.language)) return;
@@ -1188,14 +1214,30 @@
       explanation: "This language profile requires a two-digit hour when a timezone is shown."
     }));
   }
-  function addNumberFormatChecks(target, targetProfile, issues) {
+  function groupingMinimum(profile) {
+    return profile.grouping === "nbsp" ? 5 : 4;
+  }
+  function validGroupedNumber(raw, profile, strictDecimal = false) {
+    if (/[Kk]$/u.test(raw)) return true;
+    const grouping = profile.grouping === "nbsp" ? "\xA0" : profile.grouping;
+    const escapedGrouping = grouping.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escapedDecimal = profile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const min = groupingMinimum(profile);
+    const plain = new RegExp(`^\\d{1,${min - 1}}(?:${escapedDecimal}\\d{1,${strictDecimal ? 2 : 3}})?$`, "u");
+    const grouped = new RegExp(`^\\d{1,3}(?:${escapedGrouping}\\d{3})+(?:${escapedDecimal}\\d{1,${strictDecimal ? 2 : 3}})?$`, "u");
+    return plain.test(raw) || grouped.test(raw);
+  }
+  function addNumberFormatChecks(source, target, sourceProfile, targetProfile, issues) {
+    const sourceTokens = numberTokens(source, sourceProfile);
     for (const token of numberTokens(target, targetProfile)) {
-      const separators = [...token.raw.matchAll(/[.,\u00a0 ](?=\d{3}(?:[.,\u00a0 ]|$))/g)].map((match) => match[0]);
-      if (separators.length < 2) continue;
-      const expected = targetProfile.grouping === "nbsp" ? "\xA0" : targetProfile.grouping;
-      if (separators.some((separator) => separator !== expected && !(expected === " " && separator === "\xA0"))) {
-        issues.push(createIssue({ error_type: "NUMBER_FORMAT", pool: "Numbers", severity: "Minor", location_in_target: location2(token.index, token.index + token.raw.length), explanation: `Digit groups should use ${targetProfile.grouping === "nbsp" ? "non-breaking spaces" : `\u201C${targetProfile.grouping}\u201D`} in this language profile.` }));
-        break;
+      if (currencyForNumber(target, token) || /^\d{4}$/u.test(token.raw) && /^(?:19|20)\d{2}$/u.test(token.raw)) continue;
+      const sameValue = sourceTokens.some((item) => item.normalized === token.normalized || item.raw.replace(/\D/gu, "") === token.raw.replace(/\D/gu, ""));
+      if (!sameValue) continue;
+      const ambiguous = new RegExp(`^\\d{1,3}${targetProfile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\d{3}$`, "u").test(token.raw);
+      const sourceShowsInteger = sourceTokens.some((item) => item.normalized === token.raw.replace(/\D/gu, ""));
+      if (ambiguous && !sourceShowsInteger) continue;
+      if (ambiguous && sourceShowsInteger || !validGroupedNumber(token.raw, targetProfile)) {
+        issues.push(createIssue({ error_type: "NUMBER_FORMAT", pool: "Numbers", severity: "Minor", location_in_target: location2(token.index, token.index + token.raw.length), explanation: `Use ${targetProfile.grouping === "nbsp" ? "a non-breaking space" : `\u201C${targetProfile.grouping}\u201D`} between digit groups; group values from ${groupingMinimum(targetProfile)} digits.` }));
       }
     }
   }
@@ -1219,10 +1261,7 @@
   }
   function validCurrencyNumber(raw, profile) {
     if (["en", "es-AR"].includes(profile.locale) && /^\d+(?:[.,]\d+)?[Kk]$/u.test(raw)) return true;
-    const grouping = profile.grouping === "nbsp" ? "\xA0" : profile.grouping;
-    const escapedGrouping = grouping.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const escapedDecimal = profile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`^(?:\\d+|\\d{1,3}(?:${escapedGrouping}\\d{3})+)(?:${escapedDecimal}\\d{1,2})?$`).test(raw);
+    return validGroupedNumber(raw, profile, true);
   }
   function addCurrencyChecks(target, targetProfile, issues) {
     const numbers = numberTokens(target, targetProfile);
@@ -1300,7 +1339,7 @@
   function addLightChecks(source, target, sourceProfile, targetProfile, issues, checkCurrency = true) {
     addSpacingChecks(target, targetProfile, issues);
     addTimeFormatChecks(target, targetProfile, issues);
-    addNumberFormatChecks(target, targetProfile, issues);
+    addNumberFormatChecks(source, target, sourceProfile, targetProfile, issues);
     addPercentageChecks(target, targetProfile, issues);
     addCurrencyChecks(target, targetProfile, issues);
     if (checkCurrency) addCurrencyComparisons(source, target, sourceProfile, targetProfile, issues);
@@ -1920,6 +1959,14 @@
     });
     syncSharedTimezones();
     setInterval(syncSharedTimezones, 5 * 60 * 1e3);
+    const syncSharedLanguageRules = () => chrome.runtime.sendMessage({ type: "checkform-shared-language-rules" }, (response) => {
+      if (chrome.runtime.lastError || !response?.data || !setSharedLanguageRules(response.data)) return;
+      state.signatures.clear();
+      syncSharedTimezones();
+      scan();
+    });
+    syncSharedLanguageRules();
+    setInterval(syncSharedLanguageRules, 5 * 60 * 1e3);
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local" || !changes.glossarySettings && !changes.timezoneSettings && !changes.checks) return;
       chrome.storage.local.get({ checkCurrency: true, checks: null, glossarySettings: null, timezoneSettings: null }, (saved) => {

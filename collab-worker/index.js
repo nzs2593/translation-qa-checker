@@ -1,11 +1,12 @@
 import { GLOSSARY_DEFAULTS } from "../src/glossary-data.js";
-import { LANGUAGE_PROFILES } from "../src/profiles.js";
+import { BASE_LANGUAGE_PROFILES, LANGUAGE_PROFILES, setSharedLanguageRules, validLanguageProfile } from "../src/profiles.js";
 import { validTimezoneRule } from "../src/timezone-rules.js";
 
 const LANGUAGES = new Set(["az", "da", "mn", "pt-BR", "ru", "es", "es-AR", "uk", "uz", "uzb"]);
 const ALLOWED_ORIGIN = "https://nzs2593.github.io";
 const ROOT_PATTERN = /^[\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*(?:[ \u00a0-][\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*){0,3}$/u;
 const BASE_ROWS = new Map(GLOSSARY_DEFAULTS.map((row) => [row.id, row]));
+const LANGUAGE_RULE_EDITORS = new Set(["zakharov.n", "afonina.v", "morokhina.i"]);
 
 function response(body, status = 200, origin = null) {
   const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
@@ -105,6 +106,21 @@ export function applyTimezoneChange(data, change, actor) {
   return { data, audit: { actor, language: change.language, previous, rule: data.overrides[change.language] } };
 }
 
+export function applyLanguageRuleChange(data, change, actor) {
+  if (data?.schema !== "checkform-shared-language-rules-v1" || !Number.isInteger(data.version) ||
+    !data.profiles || typeof data.profiles !== "object" || Array.isArray(data.profiles) ||
+    !Number.isInteger(change?.baseVersion) || change.baseVersion !== data.version ||
+    !/^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/u.test(change.code ?? "") ||
+    !validLanguageProfile(change.profile) ||
+    Object.keys(data.profiles).length >= 100 && !(change.code in data.profiles))
+    throw new Error("Некорректное правило языка или таблица уже обновлена. Загрузите свежую версию.");
+  const previous = data.profiles[change.code] ?? BASE_LANGUAGE_PROFILES[change.code] ?? null;
+  data.profiles[change.code] = structuredClone(change.profile);
+  data.version += 1;
+  data.updatedAt = new Date().toISOString();
+  return { data, audit: { actor, code: change.code, previous, profile: data.profiles[change.code] } };
+}
+
 export function applyBulkChanges(data, request, actor) {
   if (!Number.isInteger(request?.baseVersion) || request.baseVersion !== data.version ||
       !Array.isArray(request.changes) || !request.changes.length || request.changes.length > 1000)
@@ -140,6 +156,12 @@ export default {
     }
     if (origin && origin !== ALLOWED_ORIGIN && !origin.startsWith("chrome-extension://"))
       return response({ error: "Недопустимый источник запроса." }, 403);
+    if (url.pathname === "/v1/timezones" || url.pathname === "/v1/timezone-changes") {
+      try {
+        const current = await env.DB.prepare("SELECT rules_json FROM language_rule_revisions ORDER BY version DESC LIMIT 1").first();
+        if (current) setSharedLanguageRules(JSON.parse(current.rules_json));
+      } catch { /* Baseline profiles remain available during migration. */ }
+    }
     if (request.method === "GET" && url.pathname === "/v1/glossary") {
       const row = await env.DB.prepare("SELECT glossary_json FROM revisions ORDER BY version DESC LIMIT 1").first();
       return row ? response(JSON.parse(row.glossary_json), 200, origin) : response({ error: "Словарь не загружен." }, 503, origin);
@@ -157,7 +179,19 @@ export default {
       }
       return response({ ...JSON.parse(row.rules_json), lastEditors }, 200, origin);
     }
-    if (request.method !== "POST" || !["/v1/changes", "/v1/timezone-changes", "/v1/bulk-changes"].includes(url.pathname))
+    if (request.method === "GET" && url.pathname === "/v1/language-rules") {
+      const row = await env.DB.prepare("SELECT rules_json FROM language_rule_revisions ORDER BY version DESC LIMIT 1").first();
+      if (!row) return response({ error: "Таблица языковых правил не загружена." }, 503, origin);
+      const revisions = await env.DB.prepare("SELECT actor_id, changed_at, change_json FROM language_rule_revisions ORDER BY version DESC").all();
+      const lastEditors = {};
+      for (const revision of revisions.results ?? []) {
+        let change;
+        try { change = JSON.parse(revision.change_json); } catch { continue; }
+        if (change?.code && !lastEditors[change.code]) lastEditors[change.code] = { actor: revision.actor_id, changedAt: revision.changed_at };
+      }
+      return response({ ...JSON.parse(row.rules_json), lastEditors }, 200, origin);
+    }
+    if (request.method !== "POST" || !["/v1/changes", "/v1/timezone-changes", "/v1/bulk-changes", "/v1/language-rule-changes", "/v1/invite"].includes(url.pathname))
       return response({ error: "Маршрут не найден." }, 404, origin);
     const clientKey = request.headers.get("CF-Connecting-IP") ?? "unknown";
     if (await blocked(env.DB, clientKey)) return response({ error: "Слишком много попыток. Повторите через 15 минут." }, 429, origin);
@@ -175,18 +209,31 @@ export default {
     }
     let change;
     try { change = await request.json(); } catch { return response({ error: "Ожидается JSON." }, 400, origin); }
+    if (url.pathname === "/v1/invite") {
+      if (member.id !== "zakharov.n" || !["afonina.v", "morokhina.i"].includes(change?.memberId))
+        return response({ error: "Только владелец может выдать этот доступ." }, 403, origin);
+      const invitedCode = cleanCode(change.code);
+      if (!/^[A-HJ-NP-Z2-9]{20,80}$/u.test(invitedCode)) return response({ error: "Неверный формат нового кода." }, 400, origin);
+      try {
+        await env.DB.prepare("INSERT INTO members(id, code_hash, active) VALUES (?, ?, 1)")
+          .bind(change.memberId, await codeHash(invitedCode, env.CODE_PEPPER)).run();
+        return response({ memberId: change.memberId, createdBy: member.id }, 200, origin);
+      } catch { return response({ error: "Участник уже существует или код уже занят." }, 409, origin); }
+    }
+    const languageRules = url.pathname === "/v1/language-rule-changes";
+    if (languageRules && !LANGUAGE_RULE_EDITORS.has(member.id)) return response({ error: "Нет доступа к языковым правилам." }, 403, origin);
     const timezones = url.pathname === "/v1/timezone-changes";
-    const latest = await env.DB.prepare(timezones ?
-      "SELECT rules_json FROM timezone_revisions ORDER BY version DESC LIMIT 1" :
-      "SELECT glossary_json FROM revisions ORDER BY version DESC LIMIT 1").first();
+    const latest = await env.DB.prepare(languageRules ? "SELECT rules_json FROM language_rule_revisions ORDER BY version DESC LIMIT 1" : timezones ?
+      "SELECT rules_json FROM timezone_revisions ORDER BY version DESC LIMIT 1" : "SELECT glossary_json FROM revisions ORDER BY version DESC LIMIT 1").first();
     if (!latest) return response({ error: timezones ? "Таблица GMT не загружена." : "Словарь не загружен." }, 503, origin);
     let next;
-    try { next = timezones ? applyTimezoneChange(JSON.parse(latest.rules_json), change, member.id) :
+    try { next = languageRules ? applyLanguageRuleChange(JSON.parse(latest.rules_json), change, member.id) : timezones ? applyTimezoneChange(JSON.parse(latest.rules_json), change, member.id) :
       url.pathname === "/v1/bulk-changes" ? applyBulkChanges(JSON.parse(latest.glossary_json), change, member.id) :
         applyChange(JSON.parse(latest.glossary_json), change, member.id); }
     catch (error) { return response({ error: error.message }, 409, origin); }
     try {
-      await env.DB.prepare(timezones ?
+      await env.DB.prepare(languageRules ?
+        "INSERT INTO language_rule_revisions(version, rules_json, actor_id, changed_at, change_json) VALUES (?, ?, ?, ?, ?)" : timezones ?
         "INSERT INTO timezone_revisions(version, rules_json, actor_id, changed_at, change_json) VALUES (?, ?, ?, ?, ?)" :
         "INSERT INTO revisions(version, glossary_json, actor_id, changed_at, change_json) VALUES (?, ?, ?, ?, ?)")
         .bind(next.data.version, JSON.stringify(next.data), member.id, next.data.updatedAt, JSON.stringify(next.audit)).run();

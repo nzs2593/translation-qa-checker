@@ -37,17 +37,44 @@ export function initGlossaryCollab({ onChange, refreshView }) {
   const form = $("glossary-proposal-form");
   const status = $("glossary-collab-status");
   const codeInput = $("glossary-member-code");
+  const choice = $("glossary-proposal-choice");
   const importPreview = $("glossary-import-preview");
+  const drawer = document.querySelector(".glossary-collab");
+  const backdrop = $("glossary-drawer-backdrop");
+  let returnFocus = null;
+  function openDrawer() {
+    returnFocus = document.activeElement;
+    drawer.classList.add("is-open");
+    drawer.removeAttribute("inert");
+    drawer.setAttribute("aria-hidden", "false");
+    backdrop.hidden = false;
+    document.body.classList.add("glossary-drawer-active");
+  }
+  function closeDrawer() {
+    drawer.classList.remove("is-open");
+    drawer.setAttribute("inert", "");
+    drawer.setAttribute("aria-hidden", "true");
+    backdrop.hidden = true;
+    document.body.classList.remove("glossary-drawer-active");
+    form.hidden = true;
+    returnFocus?.focus?.();
+  }
+  drawer.setAttribute("inert", "");
+  $("glossary-drawer-close").addEventListener("click", closeDrawer);
+  backdrop.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && drawer.classList.contains("is-open")) closeDrawer();
+  });
   let pendingImport = null;
   try { codeInput.value = localStorage.getItem(CODE_KEY) ?? ""; } catch { /* file URLs may disallow storage */ }
 
   function setMode(mode) {
+    openDrawer();
     form.dataset.mode = mode;
     form.hidden = false;
     $("glossary-proposal-source").readOnly = mode !== "new";
-    $("glossary-proposal-current").parentElement.hidden = mode === "new";
-    form.querySelector(".glossary-proposal-mode").hidden = mode === "new";
-    if (mode !== "new") form.querySelector(`input[name="glossary-proposal-mode"][value="${mode}"]`).checked = true;
+    $("glossary-proposal-current").parentElement.hidden = mode !== "replace";
+    $("glossary-proposal-choice-wrap").hidden = mode !== "replace" || choice.options.length < 2;
     form.scrollIntoView({ block: "nearest", behavior: "smooth" });
     $(mode === "new" ? "glossary-proposal-source" : "glossary-proposal-value").focus();
   }
@@ -59,6 +86,15 @@ export function initGlossaryCollab({ onChange, refreshView }) {
     const target = $("glossary-language").value;
     const source = target === "uk" ? "ru" : "en";
     if (!row || !GLOSSARY_LANGUAGES[target]) return;
+    choice.replaceChildren();
+    if (button.dataset.proposeMode === "replace") {
+      const inputs = button.closest("tr").querySelectorAll(`input[data-kind="term"][data-language="${GLOSSARY_LANGUAGES[target]}"]`);
+      for (const input of inputs) {
+        const published = publishedRow(Number(input.dataset.rowId));
+        if (!published) continue;
+        choice.add(new Option(publishedTerm(published, GLOSSARY_LANGUAGES[target]) || `#${published.id}`, String(published.id)));
+      }
+    }
     $("glossary-proposal-row").value = String(row.id);
     $("glossary-proposal-language").value = GLOSSARY_LANGUAGES[target];
     $("glossary-proposal-source").value = publishedTerm(row, GLOSSARY_LANGUAGES[source]);
@@ -66,7 +102,20 @@ export function initGlossaryCollab({ onChange, refreshView }) {
     $("glossary-proposal-value").value = "";
     $("glossary-proposal-root").value = "";
     $("glossary-proposal-title").textContent = `${publishedTerm(row, GLOSSARY_LANGUAGES[source])} · ${target}`;
+    if (choice.options.length) {
+      choice.value = String(row.id);
+      if (!choice.value) choice.selectedIndex = 0;
+      $("glossary-proposal-row").value = choice.value;
+      const selected = publishedRow(Number(choice.value));
+      if (selected) $("glossary-proposal-current").value = publishedTerm(selected, GLOSSARY_LANGUAGES[target]);
+    }
     setMode(button.dataset.proposeMode === "add" ? "add" : "replace");
+  });
+  choice.addEventListener("change", () => {
+    const row = publishedRow(Number(choice.value));
+    if (!row) return;
+    $("glossary-proposal-row").value = String(row.id);
+    $("glossary-proposal-current").value = publishedTerm(row, $("glossary-proposal-language").value);
   });
   $("glossary-new-shared").addEventListener("click", () => {
     const target = $("glossary-language").value;
@@ -78,9 +127,10 @@ export function initGlossaryCollab({ onChange, refreshView }) {
     $("glossary-proposal-value").value = "";
     $("glossary-proposal-root").value = "";
     $("glossary-proposal-title").textContent = `Новый термин · ${target}`;
+    choice.replaceChildren();
     setMode("new");
   });
-  $("glossary-proposal-cancel").addEventListener("click", () => { form.hidden = true; });
+  $("glossary-proposal-cancel").addEventListener("click", closeDrawer);
   $("glossary-save-code").addEventListener("click", () => {
     const code = codeInput.value.trim();
     if (code.replace(/[\s-]/gu, "").length < 20) return void (status.textContent = "Код слишком короткий.");
@@ -125,6 +175,7 @@ export function initGlossaryCollab({ onChange, refreshView }) {
         `${rows.length} строк в файле · изменений нет.`;
       $("glossary-import-publish").disabled = !changes.length;
       importPreview.hidden = false;
+      openDrawer();
       importPreview.scrollIntoView({ block: "nearest" });
     } catch (error) { pendingImport = null; importPreview.hidden = true; status.textContent = error.message; }
   });
@@ -158,7 +209,7 @@ export function initGlossaryCollab({ onChange, refreshView }) {
     const root = $("glossary-proposal-root").value.trim();
     if (root && !/^[\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*(?:[ \u00a0-][\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*){0,3}$/u.test(root))
       return void (status.textContent = "Проверьте корень: до четырёх слов без цифр и знаков пунктуации.");
-    const mode = form.dataset.mode === "new" ? "new" : form.elements.namedItem("glossary-proposal-mode").value;
+    const mode = form.dataset.mode;
     const change = {
       mode, rowId: Number($("glossary-proposal-row").value),
       language: $("glossary-proposal-language").value,
@@ -178,7 +229,7 @@ export function initGlossaryCollab({ onChange, refreshView }) {
       if (!response.ok) throw new Error(result.error || `Ошибка ${response.status}`);
       try { localStorage.setItem(CODE_KEY, code); } catch { /* session still works */ }
       const refreshed = await refreshSharedGlossary(() => { onChange(); refreshView(); });
-      form.hidden = true;
+      closeDrawer();
       status.textContent = refreshed ? `Опубликовано: версия ${result.version}, автор ${result.actor}.` :
         `Опубликовано: версия ${result.version}. Обновите страницу, чтобы увидеть правку.`;
     } catch (error) { status.textContent = error.message; }

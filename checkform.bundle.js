@@ -38,7 +38,7 @@
   }
 
   // src/profiles.js
-  var LANGUAGE_PROFILES = Object.freeze({
+  var BASE_LANGUAGE_PROFILES = Object.freeze({
     "en": {
       label: "English",
       dateOrder: "DMY",
@@ -193,6 +193,19 @@
       currencyRules: { "\u20AC": { placement: "suffix", space: "nbsp" }, "$": { placement: "suffix", space: "nbsp" }, "\u20BD": { placement: "suffix", space: "nbsp" } }
     }
   });
+  var LANGUAGE_PROFILES = { ...BASE_LANGUAGE_PROFILES };
+  var PROFILE_FIELDS = ["label", "dateOrder", "dateFormat", "dateSeparator", "decimal", "grouping", "percentSpace", "quoteStyle", "currencyPlacement", "currencySpace", "defaultTimezone", "defaultTimezoneZone", "preferredTimezoneOffsetMinutes", "currencyRules"];
+  function validLanguageProfile(profile) {
+    if (!profile || typeof profile !== "object" || Array.isArray(profile) || Object.keys(profile).some((key) => !PROFILE_FIELDS.includes(key))) return false;
+    if (typeof profile.label !== "string" || !profile.label.trim() || profile.label.length > 80 || !["DMY", "MDY", "YMD"].includes(profile.dateOrder) || typeof profile.dateFormat !== "string" || profile.dateFormat.length > 30 || !["/", ".", "-"].includes(profile.dateSeparator) || ![".", ","].includes(profile.decimal) || ![".", ",", "nbsp", " "].includes(profile.grouping) || profile.grouping === profile.decimal || typeof profile.percentSpace !== "boolean" || ![null, "guillemets", "uk-single", "double", "curly-double"].includes(profile.quoteStyle) || !["prefix", "suffix"].includes(profile.currencyPlacement) || !["", " ", "nbsp"].includes(profile.currencySpace) || !(profile.defaultTimezone === null || typeof profile.defaultTimezone === "string" && profile.defaultTimezone.length <= 30) || !(profile.defaultTimezoneZone == null || typeof profile.defaultTimezoneZone === "string" && /^[A-Za-z_]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?$/u.test(profile.defaultTimezoneZone)) || !(profile.preferredTimezoneOffsetMinutes == null || Number.isInteger(profile.preferredTimezoneOffsetMinutes) && Math.abs(profile.preferredTimezoneOffsetMinutes) <= 840)) return false;
+    return profile.currencyRules == null || typeof profile.currencyRules === "object" && !Array.isArray(profile.currencyRules) && Object.entries(profile.currencyRules).length <= 50 && Object.entries(profile.currencyRules).every(([marker, rule]) => marker.length <= 10 && ["prefix", "suffix"].includes(rule?.placement) && ["", " ", "nbsp"].includes(rule?.space));
+  }
+  function setSharedLanguageRules(data) {
+    if (data?.schema !== "checkform-shared-language-rules-v1" || !Number.isInteger(data.version) || !data.profiles || typeof data.profiles !== "object" || Array.isArray(data.profiles) || Object.entries(data.profiles).length > 100 || Object.entries(data.profiles).some(([code, profile]) => !/^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/u.test(code) || !validLanguageProfile(profile))) return false;
+    for (const code of Object.keys(LANGUAGE_PROFILES)) if (!(code in BASE_LANGUAGE_PROFILES)) delete LANGUAGE_PROFILES[code];
+    Object.assign(LANGUAGE_PROFILES, BASE_LANGUAGE_PROFILES, data.profiles);
+    return true;
+  }
   function getProfile(code) {
     return LANGUAGE_PROFILES[code] ?? LANGUAGE_PROFILES.en;
   }
@@ -213,6 +226,9 @@
     "pt-BR": "America/Sao_Paulo",
     az: "Asia/Baku"
   });
+  function defaultTimezoneZone(code) {
+    return LANGUAGE_PROFILES[code]?.defaultTimezoneZone ?? TIMEZONE_ZONES[code] ?? "Etc/UTC";
+  }
   var DEFAULTS = Object.freeze(Object.fromEntries(Object.keys(LANGUAGE_PROFILES).map((code) => [
     code,
     code === "es-AR" || code === "pt-BR" ? { mode: "fixed", label: "GMT", offsetMinutes: -180 } : code === "ru" ? { mode: "fixed", label: "\u041C\u0421\u041A", offsetMinutes: 180 } : code === "az" ? { mode: "fixed", label: "GMT", offsetMinutes: 240 } : code === "uz-Cyrl" || code === "uz-Latn" ? { mode: "fixed", label: "GMT", offsetMinutes: 300 } : code === "mn" ? { mode: "fixed", label: "GMT", offsetMinutes: 480 } : code === "da" ? { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Copenhagen" } : code === "uk" ? { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Kyiv" } : code === "es" ? { mode: "equivalent", label: "GMT", offsetMinutes: 0 } : code === "en" ? { mode: "fixed", label: "GMT", offsetMinutes: 0 } : { mode: "source", label: "GMT", offsetMinutes: 0 }
@@ -220,7 +236,7 @@
   var edits = {};
   var shared = {};
   function setSharedTimezoneRules(data) {
-    if (data?.schema !== "checkform-shared-timezones-v1" || !Number.isInteger(data.version) || !data.overrides || typeof data.overrides !== "object" || Array.isArray(data.overrides) || Object.entries(data.overrides).some(([code, rule]) => !(code in DEFAULTS) || !validTimezoneRule(rule))) return false;
+    if (data?.schema !== "checkform-shared-timezones-v1" || !Number.isInteger(data.version) || !data.overrides || typeof data.overrides !== "object" || Array.isArray(data.overrides) || Object.entries(data.overrides).some(([code, rule]) => !(code in LANGUAGE_PROFILES) || !validTimezoneRule(rule))) return false;
     shared = Object.fromEntries(Object.entries(data.overrides).map(([code, rule]) => [code, { ...rule }]));
     return true;
   }
@@ -235,22 +251,29 @@
     return SOURCE_LANGUAGE[targetLanguage2] ?? "en";
   }
   function validTimezoneRule(rule) {
-    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || Object.values(TIMEZONE_ZONES).includes(rule.zone) && [rule.winterOffsetMinutes, rule.summerOffsetMinutes].every((value) => value == null || Number.isInteger(value) && value >= -720 && value <= 840) && (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
+    return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) && ["GMT", "UTC", "MSK", "\u041C\u0421\u041A"].includes(rule.label) && Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 && (rule.mode !== "seasonal" || typeof rule.zone === "string" && (() => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: rule.zone });
+        return true;
+      } catch {
+        return false;
+      }
+    })() && [rule.winterOffsetMinutes, rule.summerOffsetMinutes].every((value) => value == null || Number.isInteger(value) && value >= -720 && value <= 840) && (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) && !(["MSK", "\u041C\u0421\u041A"].includes(rule.label) && rule.offsetMinutes !== 180));
   }
   function loadTimezoneRules(storage = browserStorage()) {
     try {
       const parsed = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "{}");
-      edits = Object.fromEntries(Object.entries(parsed ?? {}).filter(([code, rule]) => code in DEFAULTS && validTimezoneRule(rule)));
+      edits = Object.fromEntries(Object.entries(parsed ?? {}).filter(([code, rule]) => code in LANGUAGE_PROFILES && validTimezoneRule(rule)));
     } catch {
       edits = {};
     }
     return getTimezoneRules();
   }
   function getTimezoneRules() {
-    return Object.fromEntries(Object.entries(DEFAULTS).map(([code, rule]) => [code, { ...shared[code] ?? edits[code] ?? rule }]));
+    return Object.fromEntries(Object.keys(LANGUAGE_PROFILES).map((code) => [code, getTimezoneRule(code)]));
   }
   function getTimezoneRule(code) {
-    return { ...shared[code] ?? edits[code] ?? DEFAULTS[code] ?? DEFAULTS.en };
+    return { ...shared[code] ?? edits[code] ?? DEFAULTS[code] ?? { mode: "source", label: "GMT", offsetMinutes: 0 } };
   }
   function formatTimezone(label, offsetMinutes) {
     if (label === "MSK" || label === "\u041C\u0421\u041A") return label;
@@ -269,11 +292,21 @@
   }
   function selectedSeasonOffsetMinutes(rule, utcMillis) {
     if (!Number.isFinite(utcMillis)) return null;
-    if (!rule?.season || rule.season === "auto") return seasonalOffsetMinutes(rule.zone, utcMillis);
+    if (!rule?.season || rule.season === "auto") {
+      const actual = seasonalOffsetMinutes(rule.zone, utcMillis);
+      if (actual == null) return null;
+      const year2 = new Date(utcMillis).getUTCFullYear();
+      const southern2 = /^(?:America\/Argentina\/Buenos_Aires|America\/Sao_Paulo)$/u.test(rule.zone);
+      const summer = seasonalOffsetMinutes(rule.zone, Date.UTC(year2, southern2 ? 0 : 6, 15, 12));
+      const winter = seasonalOffsetMinutes(rule.zone, Date.UTC(year2, southern2 ? 6 : 0, 15, 12));
+      const manual2 = summer !== winter && actual === summer ? rule.summerOffsetMinutes : rule.winterOffsetMinutes;
+      return Number.isInteger(manual2) ? manual2 : actual;
+    }
     const manual = rule.season === "summer" ? rule.summerOffsetMinutes : rule.winterOffsetMinutes;
     if (Number.isInteger(manual)) return manual;
     const year = new Date(utcMillis).getUTCFullYear();
-    return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? 6 : 0, 15, 12));
+    const southern = /^(?:America\/Argentina\/Buenos_Aires|America\/Sao_Paulo)$/u.test(rule.zone);
+    return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? southern ? 0 : 6 : southern ? 6 : 0, 15, 12));
   }
   function expectedTimezone(rule, sourceTimezone, utcMillis = null) {
     return rule?.mode === "fixed" ? { label: rule.label, offsetMinutes: rule.offsetMinutes } : rule?.mode === "seasonal" && Number.isFinite(utcMillis) ? { label: rule.label, offsetMinutes: selectedSeasonOffsetMinutes(rule, utcMillis) } : rule?.mode === "source" && sourceTimezone ? { label: sourceTimezone.name, offsetMinutes: sourceTimezone.offsetMinutes } : null;
@@ -1226,10 +1259,6 @@
     if (trailing) issues.push(createIssue({ error_type: "TRAILING_SPACE", pool: "Spacing", severity: "Minor", location_in_target: location2(trailing.index, trailing.index + trailing[0].length), explanation: "Target contains a space at the end of a line." }));
     const beforePunctuation = target.match(/[ \t]+[,.!?;:]/);
     if (beforePunctuation) issues.push(createIssue({ error_type: "SPACE_BEFORE_PUNCTUATION", pool: "Spacing", severity: "Minor", location_in_target: location2(beforePunctuation.index, beforePunctuation.index + beforePunctuation[0].length), explanation: "There is an unnecessary space before punctuation." }));
-    if (targetProfile.grouping === "nbsp") {
-      const regularGrouped = target.match(/\d \d{3}(?: \d{3})*/);
-      if (regularGrouped) issues.push(createIssue({ error_type: "NON_BREAKING_SPACE", pool: "Spacing", severity: "Minor", location_in_target: location2(regularGrouped.index, regularGrouped.index + regularGrouped[0].length), explanation: "Digit groups should use a non-breaking space in this language profile." }));
-    }
   }
   function addTimeFormatChecks(target, targetProfile, issues) {
     if (!["en", "es", "uz"].includes(targetProfile.language)) return;
@@ -1242,14 +1271,30 @@
       explanation: "This language profile requires a two-digit hour when a timezone is shown."
     }));
   }
-  function addNumberFormatChecks(target, targetProfile, issues) {
+  function groupingMinimum(profile) {
+    return profile.grouping === "nbsp" ? 5 : 4;
+  }
+  function validGroupedNumber(raw, profile, strictDecimal = false) {
+    if (/[Kk]$/u.test(raw)) return true;
+    const grouping = profile.grouping === "nbsp" ? "\xA0" : profile.grouping;
+    const escapedGrouping = grouping.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escapedDecimal = profile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const min = groupingMinimum(profile);
+    const plain = new RegExp(`^\\d{1,${min - 1}}(?:${escapedDecimal}\\d{1,${strictDecimal ? 2 : 3}})?$`, "u");
+    const grouped = new RegExp(`^\\d{1,3}(?:${escapedGrouping}\\d{3})+(?:${escapedDecimal}\\d{1,${strictDecimal ? 2 : 3}})?$`, "u");
+    return plain.test(raw) || grouped.test(raw);
+  }
+  function addNumberFormatChecks(source, target, sourceProfile, targetProfile, issues) {
+    const sourceTokens = numberTokens(source, sourceProfile);
     for (const token of numberTokens(target, targetProfile)) {
-      const separators = [...token.raw.matchAll(/[.,\u00a0 ](?=\d{3}(?:[.,\u00a0 ]|$))/g)].map((match) => match[0]);
-      if (separators.length < 2) continue;
-      const expected = targetProfile.grouping === "nbsp" ? "\xA0" : targetProfile.grouping;
-      if (separators.some((separator) => separator !== expected && !(expected === " " && separator === "\xA0"))) {
-        issues.push(createIssue({ error_type: "NUMBER_FORMAT", pool: "Numbers", severity: "Minor", location_in_target: location2(token.index, token.index + token.raw.length), explanation: `Digit groups should use ${targetProfile.grouping === "nbsp" ? "non-breaking spaces" : `\u201C${targetProfile.grouping}\u201D`} in this language profile.` }));
-        break;
+      if (currencyForNumber(target, token) || /^\d{4}$/u.test(token.raw) && /^(?:19|20)\d{2}$/u.test(token.raw)) continue;
+      const sameValue = sourceTokens.some((item) => item.normalized === token.normalized || item.raw.replace(/\D/gu, "") === token.raw.replace(/\D/gu, ""));
+      if (!sameValue) continue;
+      const ambiguous = new RegExp(`^\\d{1,3}${targetProfile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\d{3}$`, "u").test(token.raw);
+      const sourceShowsInteger = sourceTokens.some((item) => item.normalized === token.raw.replace(/\D/gu, ""));
+      if (ambiguous && !sourceShowsInteger) continue;
+      if (ambiguous && sourceShowsInteger || !validGroupedNumber(token.raw, targetProfile)) {
+        issues.push(createIssue({ error_type: "NUMBER_FORMAT", pool: "Numbers", severity: "Minor", location_in_target: location2(token.index, token.index + token.raw.length), explanation: `Use ${targetProfile.grouping === "nbsp" ? "a non-breaking space" : `\u201C${targetProfile.grouping}\u201D`} between digit groups; group values from ${groupingMinimum(targetProfile)} digits.` }));
       }
     }
   }
@@ -1273,10 +1318,7 @@
   }
   function validCurrencyNumber(raw, profile) {
     if (["en", "es-AR"].includes(profile.locale) && /^\d+(?:[.,]\d+)?[Kk]$/u.test(raw)) return true;
-    const grouping = profile.grouping === "nbsp" ? "\xA0" : profile.grouping;
-    const escapedGrouping = grouping.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const escapedDecimal = profile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`^(?:\\d+|\\d{1,3}(?:${escapedGrouping}\\d{3})+)(?:${escapedDecimal}\\d{1,2})?$`).test(raw);
+    return validGroupedNumber(raw, profile, true);
   }
   function addCurrencyChecks(target, targetProfile, issues) {
     const numbers = numberTokens(target, targetProfile);
@@ -1354,7 +1396,7 @@
   function addLightChecks(source, target, sourceProfile, targetProfile, issues, checkCurrency = true) {
     addSpacingChecks(target, targetProfile, issues);
     addTimeFormatChecks(target, targetProfile, issues);
-    addNumberFormatChecks(target, targetProfile, issues);
+    addNumberFormatChecks(source, target, sourceProfile, targetProfile, issues);
     addPercentageChecks(target, targetProfile, issues);
     addCurrencyChecks(target, targetProfile, issues);
     if (checkCurrency) addCurrencyComparisons(source, target, sourceProfile, targetProfile, issues);
@@ -1596,7 +1638,7 @@
       rulesChecksTitle: "Automated checks",
       rulesChecksCopy: "CHECKform checks comparable numeric values, dates, currency markers and placement, percent spacing, quotation style, and extra spaces. Ambiguous formats require review.",
       glossaryTitle: "Glossary",
-      glossaryIntro: "Find a term and publish a new translation for the team in the panel on the right.",
+      glossaryIntro: "Find a term, review its translations and publish a change for the team.",
       glossaryRoot: "Root",
       glossaryRootNone: "Exact term only",
       glossaryRootReset: "Restore suggested root",
@@ -1722,7 +1764,7 @@
       rulesChecksTitle: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438",
       rulesChecksCopy: "CHECKform \u0441\u0440\u0430\u0432\u043D\u0438\u0432\u0430\u0435\u0442 \u0447\u0438\u0441\u043B\u043E\u0432\u044B\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F \u0438 \u0434\u0430\u0442\u044B, \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u0442 \u043E\u0431\u043E\u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F \u0438 \u043F\u043E\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0432\u0430\u043B\u044E\u0442, \u043F\u0440\u043E\u0431\u0435\u043B\u044B \u043F\u0435\u0440\u0435\u0434 %, \u043A\u0430\u0432\u044B\u0447\u043A\u0438 \u0438 \u043B\u0438\u0448\u043D\u0438\u0435 \u043F\u0440\u043E\u0431\u0435\u043B\u044B. \u041D\u0435\u043E\u0434\u043D\u043E\u0437\u043D\u0430\u0447\u043D\u044B\u0435 \u0444\u043E\u0440\u043C\u0430\u0442\u044B \u0442\u0440\u0435\u0431\u0443\u044E\u0442 \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430.",
       glossaryTitle: "\u0421\u043B\u043E\u0432\u0430\u0440\u044C",
-      glossaryIntro: "\u041D\u0430\u0439\u0434\u0438\u0442\u0435 \u0442\u0435\u0440\u043C\u0438\u043D \u0438 \u0434\u043E\u0431\u0430\u0432\u044C\u0442\u0435 \u043F\u0435\u0440\u0435\u0432\u043E\u0434 \u0434\u043B\u044F \u0432\u0441\u0435\u0439 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0432 \u043F\u0430\u043D\u0435\u043B\u0438 \u0441\u043F\u0440\u0430\u0432\u0430.",
+      glossaryIntro: "\u041D\u0430\u0439\u0434\u0438\u0442\u0435 \u0442\u0435\u0440\u043C\u0438\u043D, \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u044B \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0430 \u0438 \u043E\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439\u0442\u0435 \u043F\u0440\u0430\u0432\u043A\u0443 \u0434\u043B\u044F \u043A\u043E\u043C\u0430\u043D\u0434\u044B.",
       glossaryRoot: "\u041A\u043E\u0440\u0435\u043D\u044C",
       glossaryRootNone: "\u0422\u043E\u043B\u044C\u043A\u043E \u0442\u043E\u0447\u043D\u044B\u0439 \u0442\u0435\u0440\u043C\u0438\u043D",
       glossaryRootReset: "\u0412\u0435\u0440\u043D\u0443\u0442\u044C \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u043D\u044B\u0439 \u043A\u043E\u0440\u0435\u043D\u044C",
@@ -2041,22 +2083,23 @@
           const cell = makeTermCell(item, target, t(locale, "glossaryMissing"));
           while (cell.firstChild) entry.append(cell.firstChild);
           to.append(entry);
-          if (Number.isInteger(item.id)) {
-            const propose = document.createElement("button");
-            propose.type = "button";
-            propose.className = "glossary-propose-button";
-            propose.dataset.proposeRow = String(item.id);
-            propose.dataset.proposeMode = "replace";
-            propose.textContent = locale === "ru" ? "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C" : "Edit";
-            actions.append(propose);
-          }
+        }
+        const publishedEntry = group.find((item) => Number.isInteger(item.id));
+        if (publishedEntry) {
+          const propose = document.createElement("button");
+          propose.type = "button";
+          propose.className = "glossary-propose-button";
+          propose.dataset.proposeRow = String(publishedEntry.id);
+          propose.dataset.proposeMode = "replace";
+          propose.textContent = locale === "ru" ? "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C" : "Edit";
+          actions.append(propose);
         }
         const variant = document.createElement("button");
         variant.type = "button";
         variant.className = "glossary-variant-button";
-        variant.dataset.proposeRow = String(row.id);
+        variant.dataset.proposeRow = String(publishedEntry?.id ?? row.id);
         variant.dataset.proposeMode = "add";
-        variant.textContent = locale === "ru" ? "+ \u0412\u0430\u0440\u0438\u0430\u043D\u0442" : "+ Variant";
+        variant.textContent = locale === "ru" ? "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C" : "Add";
         actions.append(variant);
         tr.append(number, from, to, notes, actions);
         fragment.append(tr);
@@ -2470,19 +2513,46 @@
     const form = $2("glossary-proposal-form");
     const status = $2("glossary-collab-status");
     const codeInput = $2("glossary-member-code");
+    const choice = $2("glossary-proposal-choice");
     const importPreview = $2("glossary-import-preview");
+    const drawer = document.querySelector(".glossary-collab");
+    const backdrop = $2("glossary-drawer-backdrop");
+    let returnFocus = null;
+    function openDrawer() {
+      returnFocus = document.activeElement;
+      drawer.classList.add("is-open");
+      drawer.removeAttribute("inert");
+      drawer.setAttribute("aria-hidden", "false");
+      backdrop.hidden = false;
+      document.body.classList.add("glossary-drawer-active");
+    }
+    function closeDrawer() {
+      drawer.classList.remove("is-open");
+      drawer.setAttribute("inert", "");
+      drawer.setAttribute("aria-hidden", "true");
+      backdrop.hidden = true;
+      document.body.classList.remove("glossary-drawer-active");
+      form.hidden = true;
+      returnFocus?.focus?.();
+    }
+    drawer.setAttribute("inert", "");
+    $2("glossary-drawer-close").addEventListener("click", closeDrawer);
+    backdrop.addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && drawer.classList.contains("is-open")) closeDrawer();
+    });
     let pendingImport = null;
     try {
       codeInput.value = localStorage.getItem(CODE_KEY) ?? "";
     } catch {
     }
     function setMode(mode) {
+      openDrawer();
       form.dataset.mode = mode;
       form.hidden = false;
       $2("glossary-proposal-source").readOnly = mode !== "new";
-      $2("glossary-proposal-current").parentElement.hidden = mode === "new";
-      form.querySelector(".glossary-proposal-mode").hidden = mode === "new";
-      if (mode !== "new") form.querySelector(`input[name="glossary-proposal-mode"][value="${mode}"]`).checked = true;
+      $2("glossary-proposal-current").parentElement.hidden = mode !== "replace";
+      $2("glossary-proposal-choice-wrap").hidden = mode !== "replace" || choice.options.length < 2;
       form.scrollIntoView({ block: "nearest", behavior: "smooth" });
       $2(mode === "new" ? "glossary-proposal-source" : "glossary-proposal-value").focus();
     }
@@ -2493,6 +2563,15 @@
       const target = $2("glossary-language").value;
       const source = target === "uk" ? "ru" : "en";
       if (!row || !GLOSSARY_LANGUAGES[target]) return;
+      choice.replaceChildren();
+      if (button.dataset.proposeMode === "replace") {
+        const inputs = button.closest("tr").querySelectorAll(`input[data-kind="term"][data-language="${GLOSSARY_LANGUAGES[target]}"]`);
+        for (const input of inputs) {
+          const published = publishedRow(Number(input.dataset.rowId));
+          if (!published) continue;
+          choice.add(new Option(publishedTerm(published, GLOSSARY_LANGUAGES[target]) || `#${published.id}`, String(published.id)));
+        }
+      }
       $2("glossary-proposal-row").value = String(row.id);
       $2("glossary-proposal-language").value = GLOSSARY_LANGUAGES[target];
       $2("glossary-proposal-source").value = publishedTerm(row, GLOSSARY_LANGUAGES[source]);
@@ -2500,7 +2579,20 @@
       $2("glossary-proposal-value").value = "";
       $2("glossary-proposal-root").value = "";
       $2("glossary-proposal-title").textContent = `${publishedTerm(row, GLOSSARY_LANGUAGES[source])} \xB7 ${target}`;
+      if (choice.options.length) {
+        choice.value = String(row.id);
+        if (!choice.value) choice.selectedIndex = 0;
+        $2("glossary-proposal-row").value = choice.value;
+        const selected = publishedRow(Number(choice.value));
+        if (selected) $2("glossary-proposal-current").value = publishedTerm(selected, GLOSSARY_LANGUAGES[target]);
+      }
       setMode(button.dataset.proposeMode === "add" ? "add" : "replace");
+    });
+    choice.addEventListener("change", () => {
+      const row = publishedRow(Number(choice.value));
+      if (!row) return;
+      $2("glossary-proposal-row").value = String(row.id);
+      $2("glossary-proposal-current").value = publishedTerm(row, $2("glossary-proposal-language").value);
     });
     $2("glossary-new-shared").addEventListener("click", () => {
       const target = $2("glossary-language").value;
@@ -2512,11 +2604,10 @@
       $2("glossary-proposal-value").value = "";
       $2("glossary-proposal-root").value = "";
       $2("glossary-proposal-title").textContent = `\u041D\u043E\u0432\u044B\u0439 \u0442\u0435\u0440\u043C\u0438\u043D \xB7 ${target}`;
+      choice.replaceChildren();
       setMode("new");
     });
-    $2("glossary-proposal-cancel").addEventListener("click", () => {
-      form.hidden = true;
-    });
+    $2("glossary-proposal-cancel").addEventListener("click", closeDrawer);
     $2("glossary-save-code").addEventListener("click", () => {
       const code = codeInput.value.trim();
       if (code.replace(/[\s-]/gu, "").length < 20) return void (status.textContent = "\u041A\u043E\u0434 \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0439.");
@@ -2573,6 +2664,7 @@
         $2("glossary-import-summary").textContent = changes.length ? `${rows.length} \u0441\u0442\u0440\u043E\u043A \u0432 \u0444\u0430\u0439\u043B\u0435 \xB7 \u0437\u0430\u043C\u0435\u043D: ${counts.replace}, \u0434\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u044B\u0445 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u043E\u0432: ${counts.add}, \u043D\u043E\u0432\u044B\u0445 \u0442\u0435\u0440\u043C\u0438\u043D\u043E\u0432: ${counts.new}. \u042F\u0437\u044B\u043A: ${target}.` : `${rows.length} \u0441\u0442\u0440\u043E\u043A \u0432 \u0444\u0430\u0439\u043B\u0435 \xB7 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439 \u043D\u0435\u0442.`;
         $2("glossary-import-publish").disabled = !changes.length;
         importPreview.hidden = false;
+        openDrawer();
         importPreview.scrollIntoView({ block: "nearest" });
       } catch (error) {
         pendingImport = null;
@@ -2622,7 +2714,7 @@
       const root = $2("glossary-proposal-root").value.trim();
       if (root && !/^[\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*(?:[ \u00a0-][\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*){0,3}$/u.test(root))
         return void (status.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043A\u043E\u0440\u0435\u043D\u044C: \u0434\u043E \u0447\u0435\u0442\u044B\u0440\u0451\u0445 \u0441\u043B\u043E\u0432 \u0431\u0435\u0437 \u0446\u0438\u0444\u0440 \u0438 \u0437\u043D\u0430\u043A\u043E\u0432 \u043F\u0443\u043D\u043A\u0442\u0443\u0430\u0446\u0438\u0438.");
-      const mode = form.dataset.mode === "new" ? "new" : form.elements.namedItem("glossary-proposal-mode").value;
+      const mode = form.dataset.mode;
       const change = {
         mode,
         rowId: Number($2("glossary-proposal-row").value),
@@ -2653,7 +2745,7 @@
           onChange();
           refreshView();
         });
-        form.hidden = true;
+        closeDrawer();
         status.textContent = refreshed ? `\u041E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D\u043E: \u0432\u0435\u0440\u0441\u0438\u044F ${result.version}, \u0430\u0432\u0442\u043E\u0440 ${result.actor}.` : `\u041E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D\u043E: \u0432\u0435\u0440\u0441\u0438\u044F ${result.version}. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443, \u0447\u0442\u043E\u0431\u044B \u0443\u0432\u0438\u0434\u0435\u0442\u044C \u043F\u0440\u0430\u0432\u043A\u0443.`;
       } catch (error) {
         status.textContent = error.message;
@@ -2681,9 +2773,9 @@
     const codeInput = $3("gmt-member-code");
     let api2 = "";
     let sharedData2 = null;
-    const exampleDate2 = $3("gmt-example-date");
+    const exampleDate = $3("gmt-example-date");
     const exampleTime = $3("gmt-example-time");
-    const exampleUtc = () => Date.parse(`${exampleDate2.value || "2026-10-25"}T${exampleTime.value || "20:59"}:00Z`);
+    const exampleUtc = () => Date.parse(`${exampleDate.value || "2026-10-25"}T${exampleTime.value || "20:59"}:00Z`);
     const previewAt = (offsetMinutes) => {
       const date = new Date(exampleUtc() + offsetMinutes * 6e4);
       return `${String(date.getUTCDate()).padStart(2, "0")}.${String(date.getUTCMonth() + 1).padStart(2, "0")}.${date.getUTCFullYear()} ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
@@ -2751,7 +2843,7 @@
         }
         const source = document.createElement("td");
         const sourceCode = timezoneSourceLanguage(code);
-        source.textContent = profileLabel(locale, sourceCode, LANGUAGE_PROFILES[sourceCode].label);
+        source.textContent = profileLabel(locale, sourceCode, LANGUAGE_PROFILES[sourceCode]?.label ?? "English");
         const modeCell = document.createElement("td");
         const mode = document.createElement("select");
         mode.dataset.field = "mode";
@@ -2776,7 +2868,8 @@
         offset.max = "14";
         offset.step = "0.25";
         offset.value = String(rule.offsetMinutes / 60);
-        offset.disabled = rule.mode !== "fixed" || ["MSK", "\u041C\u0421\u041A"].includes(rule.label);
+        offset.disabled = false;
+        offset.title = "\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0447\u0438\u0441\u043B\u0430 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0438\u0442 \u043F\u0440\u0430\u0432\u0438\u043B\u043E \u043D\u0430 \u0437\u0430\u0434\u0430\u043D\u043D\u043E\u0435 \u0441\u043C\u0435\u0449\u0435\u043D\u0438\u0435 GMT";
         offset.setAttribute("aria-label", `${code} \xB7 ${t(locale, "gmtOffset")}`);
         offsetCell.append(offset);
         const seasonCell = document.createElement("td");
@@ -2793,17 +2886,10 @@
         }
         seasonCell.append(group);
         if (rule.mode === "seasonal") {
-          const zone = document.createElement("select");
-          zone.dataset.field = "zone";
-          zone.setAttribute("aria-label", `${code} \xB7 \u0447\u0430\u0441\u043E\u0432\u043E\u0439 \u043F\u043E\u044F\u0441`);
-          for (const [languageCode, zoneName] of Object.entries(TIMEZONE_ZONES)) {
-            if (![...zone.options].some((option) => option.value === zoneName)) zone.add(new Option(zoneName, zoneName));
-          }
-          zone.value = rule.zone ?? TIMEZONE_ZONES[code];
-          seasonCell.prepend(zone);
           const offsets = document.createElement("div");
           offsets.className = "gmt-custom-offsets";
-          for (const [season, caption, month] of [["winter", "\u0417\u0438\u043C\u0430", 0], ["summer", "\u041B\u0435\u0442\u043E", 6]]) {
+          const southern = /^(?:America\/Argentina\/Buenos_Aires|America\/Sao_Paulo)$/u.test(rule.zone ?? defaultTimezoneZone(code));
+          for (const [season, caption, month] of [["winter", "\u0417\u0438\u043C\u0430", southern ? 6 : 0], ["summer", "\u041B\u0435\u0442\u043E", southern ? 0 : 6]]) {
             const field = document.createElement("label");
             field.textContent = `${caption} GMT `;
             const input = document.createElement("input");
@@ -2812,7 +2898,7 @@
             input.min = "-12";
             input.max = "14";
             input.dataset.field = `${season}Offset`;
-            input.value = String((rule[`${season}OffsetMinutes`] ?? seasonalOffsetMinutes(rule.zone, Date.UTC(2026, month, 15))) / 60);
+            input.value = String((rule[`${season}OffsetMinutes`] ?? seasonalOffsetMinutes(rule.zone ?? defaultTimezoneZone(code), Date.UTC(2026, month, 15))) / 60);
             input.setAttribute("aria-label", `${code} \xB7 ${caption.toLowerCase()} \xB7 GMT \u0447\u0430\u0441\u044B`);
             field.append(input);
             offsets.append(field);
@@ -2831,18 +2917,19 @@
     }
     async function saveRow(row, input, requestedSeason = null) {
       const code = row.dataset.language;
-      const mode = requestedSeason ? "seasonal" : row.querySelector('[data-field="mode"]').value;
-      const label = row.querySelector('[data-field="label"]').value;
+      const editingFixedOffset = input.dataset.field === "offset";
+      const mode = requestedSeason ? "seasonal" : editingFixedOffset ? "fixed" : row.querySelector('[data-field="mode"]').value;
+      const label = editingFixedOffset && ["MSK", "\u041C\u0421\u041A"].includes(row.querySelector('[data-field="label"]').value) ? "GMT" : row.querySelector('[data-field="label"]').value;
       const offset = Number(row.querySelector('[data-field="offset"]').value);
       const next = {
         mode,
         label: mode === "seasonal" ? "GMT" : label,
         offsetMinutes: mode === "seasonal" ? 0 : ["MSK", "\u041C\u0421\u041A"].includes(label) ? 180 : Math.round(offset * 60),
         ...mode === "seasonal" ? {
-          zone: row.querySelector('[data-field="zone"]')?.value ?? getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code],
+          zone: defaultTimezoneZone(code),
           season: requestedSeason ?? getTimezoneRule(code).season ?? "auto",
-          winterOffsetMinutes: Math.round(Number(row.querySelector('[data-field="winterOffset"]')?.value ?? seasonalOffsetMinutes(getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code], Date.UTC(2026, 0, 15)) / 60) * 60),
-          summerOffsetMinutes: Math.round(Number(row.querySelector('[data-field="summerOffset"]')?.value ?? seasonalOffsetMinutes(getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code], Date.UTC(2026, 6, 15)) / 60) * 60)
+          winterOffsetMinutes: Math.round(Number(row.querySelector('[data-field="winterOffset"]')?.value ?? seasonalOffsetMinutes(defaultTimezoneZone(code), Date.UTC(2026, ["es-AR", "pt-BR"].includes(code) ? 6 : 0, 15)) / 60) * 60),
+          summerOffsetMinutes: Math.round(Number(row.querySelector('[data-field="summerOffset"]')?.value ?? seasonalOffsetMinutes(defaultTimezoneZone(code), Date.UTC(2026, ["es-AR", "pt-BR"].includes(code) ? 0 : 6, 15)) / 60) * 60)
         } : {}
       };
       if (!Number.isFinite(offset) || mode === "fixed" && !["MSK", "\u041C\u0421\u041A"].includes(label) && Math.abs(offset * 60 - next.offsetMinutes) > 1e-3 || mode === "seasonal" && ["winterOffset", "summerOffset"].some((field) => {
@@ -2853,8 +2940,8 @@
         refresh();
         return;
       }
-      const memberCode = codeInput.value.trim();
-      if (!api2 || !sharedData2 || !memberCode) {
+      const memberCode2 = codeInput.value.trim();
+      if (!api2 || !sharedData2 || !memberCode2) {
         status.textContent = "\u0414\u043B\u044F \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043E\u0431\u0449\u0435\u0439 \u0442\u0430\u0431\u043B\u0438\u0446\u044B GMT \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u043B\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0434.";
         refresh();
         return;
@@ -2864,13 +2951,13 @@
       try {
         const response = await fetch(`${api2}/v1/timezone-changes`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${memberCode}` },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${memberCode2}` },
           body: JSON.stringify({ language: code, rule: next, baseVersion: sharedData2.version })
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || `\u041E\u0448\u0438\u0431\u043A\u0430 ${response.status}`);
         try {
-          localStorage.setItem("checkform-member-code-v1", memberCode);
+          localStorage.setItem("checkform-member-code-v1", memberCode2);
         } catch {
         }
         await refreshShared();
@@ -2892,7 +2979,7 @@
       const row = button?.closest("tr[data-language]");
       if (row && button.getAttribute("aria-pressed") !== "true") void saveRow(row, button, button.dataset.season);
     });
-    exampleDate2.addEventListener("change", refresh);
+    exampleDate.addEventListener("change", refresh);
     exampleTime.addEventListener("change", refresh);
     refresh();
     refreshShared();
@@ -2901,53 +2988,77 @@
 
   // src/language-rules-view.js
   var $4 = (id) => document.getElementById(id);
-  var GUIDE = {
-    en: "English Language Style Guide",
-    ru: "Russian Language Style Guide",
-    es: "Spanish Language Style Guide",
-    "es-AR": "Spanish Language Style Guide \xB7 Argentina terms",
-    "uz-Cyrl": "Uzbek Language Style Guide Cyrillic",
-    "uz-Latn": "Uzbek Language Style Guide Latin",
-    uk: "Ukrainian Language Style Guide",
-    mn: "Mongolian Language Style Guide",
-    da: "Danish Language Style Guide",
-    "pt-BR": "Brazilian Portuguese Language Style Guide",
-    az: "Azerbaijani Language Style Guide"
+  var ZONES = {
+    en: "Europe/London",
+    ru: "Europe/Moscow",
+    es: "Europe/Madrid",
+    "es-AR": "America/Argentina/Buenos_Aires",
+    "uz-Cyrl": "Asia/Tashkent",
+    "uz-Latn": "Asia/Tashkent",
+    uk: "Europe/Kyiv",
+    mn: "Asia/Ulaanbaatar",
+    da: "Europe/Copenhagen",
+    "pt-BR": "America/Sao_Paulo",
+    az: "Asia/Baku"
   };
-  var CURRENCY_EXAMPLES = {
-    en: "$100",
-    ru: "100 \u20BD",
-    es: "100\u20AC \xB7 US$20",
-    "es-AR": "AR$100 \xB7 US$20",
-    "uz-Cyrl": "100 USD \xB7 100\xA0\u20AC",
-    "uz-Latn": "100 USD \xB7 100\xA0\u20AC",
-    uk: "\u20AC100 \xB7 100 UAH",
-    mn: "\u20AC100 \xB7 100MNT",
-    da: "100 kr. \xB7 100 DKK",
-    "pt-BR": "R$ 100 \xB7 100\xA0BRL",
-    az: "100 \u20BC \xB7 850\xA0$"
+  var FIELDS = {
+    label: "language-rule-label",
+    dateOrder: "language-rule-date-order",
+    dateFormat: "language-rule-date-format",
+    dateSeparator: "language-rule-date-separator",
+    decimal: "language-rule-decimal",
+    grouping: "language-rule-grouping",
+    percentSpace: "language-rule-percent",
+    quoteStyle: "language-rule-quotes",
+    currencyPlacement: "language-rule-currency-placement",
+    currencySpace: "language-rule-currency-space",
+    defaultTimezoneZone: "language-rule-zone"
   };
-  var NOTES = {
-    en: { en: "UK English conventions.", ru: "\u041F\u0440\u0430\u0432\u0438\u043B\u0430 \u0431\u0440\u0438\u0442\u0430\u043D\u0441\u043A\u043E\u0433\u043E \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0433\u043E." },
-    ru: { en: "Promotion T&Cs use HH:mm \u041C\u0421\u041A DD.MM.YYYY; grouping starts at five digits.", ru: "\u0412 \u0443\u0441\u043B\u043E\u0432\u0438\u044F\u0445 \u0430\u043A\u0446\u0438\u0438: \u0427\u0427:\u041C\u041C \u041C\u0421\u041A \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413; \u0433\u0440\u0443\u043F\u043F\u044B \u0446\u0438\u0444\u0440 \u2014 \u043E\u0442 \u043F\u044F\u0442\u0438 \u0437\u043D\u0430\u043A\u043E\u0432." },
-    es: { en: "Symbols usually follow the amount; US$/AR$ precede it. ISO codes have separate rules.", ru: "\u0421\u0438\u043C\u0432\u043E\u043B \u043E\u0431\u044B\u0447\u043D\u043E \u043F\u043E\u0441\u043B\u0435 \u0441\u0443\u043C\u043C\u044B; US$/AR$ \u043F\u0435\u0440\u0435\u0434 \u043D\u0435\u0439. \u0414\u043B\u044F \u043A\u043E\u0434\u043E\u0432 ISO \u2014 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430." },
-    "es-AR": { en: "\u20AC and AR$ precede amounts. Distinguish US$ and AR$; do not change currency or amount without instruction.", ru: "\u20AC \u0438 AR$ \u043F\u0435\u0440\u0435\u0434 \u0441\u0443\u043C\u043C\u043E\u0439. \u0420\u0430\u0437\u043B\u0438\u0447\u0430\u0439\u0442\u0435 US$ \u0438 AR$; \u043D\u0435 \u043C\u0435\u043D\u044F\u0439\u0442\u0435 \u0432\u0430\u043B\u044E\u0442\u0443 \u0438\u043B\u0438 \u0441\u0443\u043C\u043C\u0443 \u0431\u0435\u0437 \u0443\u043A\u0430\u0437\u0430\u043D\u0438\u044F." },
-    "uz-Cyrl": { en: "24-hour time; numeric dates use dots; five-digit grouping uses NBSP.", ru: "24-\u0447\u0430\u0441\u043E\u0432\u043E\u0435 \u0432\u0440\u0435\u043C\u044F; \u0434\u0430\u0442\u044B \u0447\u0435\u0440\u0435\u0437 \u0442\u043E\u0447\u043A\u0443; \u0440\u0430\u0437\u0440\u044F\u0434\u044B \u043E\u0442 \u043F\u044F\u0442\u0438 \u0446\u0438\u0444\u0440 \u2014 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B." },
-    "uz-Latn": { en: "24-hour time; numeric dates use dots; five-digit grouping uses NBSP.", ru: "24-\u0447\u0430\u0441\u043E\u0432\u043E\u0435 \u0432\u0440\u0435\u043C\u044F; \u0434\u0430\u0442\u044B \u0447\u0435\u0440\u0435\u0437 \u0442\u043E\u0447\u043A\u0443; \u0440\u0430\u0437\u0440\u044F\u0434\u044B \u043E\u0442 \u043F\u044F\u0442\u0438 \u0446\u0438\u0444\u0440 \u2014 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B." },
-    uk: { en: "UAH follows the amount with a space in the supplied currency table; \u20AC, $ and \u20BD precede it without a space.", ru: "\u0412 \u0442\u0430\u0431\u043B\u0438\u0446\u0435 \u0432\u0430\u043B\u044E\u0442 UAH \u043F\u043E\u0441\u043B\u0435 \u0441\u0443\u043C\u043C\u044B \u0447\u0435\u0440\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B; \u20AC, $ \u0438 \u20BD \u043F\u0435\u0440\u0435\u0434 \u0441\u0443\u043C\u043C\u043E\u0439 \u0431\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B\u0430." },
-    mn: { en: "MNT follows the number without a space; $, \u20AC and \u20BD precede it.", ru: "MNT \u043F\u043E\u0441\u043B\u0435 \u0447\u0438\u0441\u043B\u0430 \u0431\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B\u0430; $, \u20AC \u0438 \u20BD \u043F\u0435\u0440\u0435\u0434 \u0447\u0438\u0441\u043B\u043E\u043C." },
-    da: { en: "Dynamic content, markets and odds may retain English decimal conventions.", ru: "\u0412 \u0434\u0438\u043D\u0430\u043C\u0438\u0447\u0435\u0441\u043A\u043E\u043C \u043A\u043E\u043D\u0442\u0435\u043D\u0442\u0435, \u0440\u044B\u043D\u043A\u0430\u0445 \u0438 \u043A\u043E\u044D\u0444\u0444\u0438\u0446\u0438\u0435\u043D\u0442\u0430\u0445 \u043C\u043E\u0436\u0435\u0442 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0442\u044C\u0441\u044F \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u0434\u0440\u043E\u0431\u0435\u0439." },
-    "pt-BR": { en: "GMT-3 in promotions; convert date too. The supplied currency table uses R$ 100; ISO BRL follows the amount with NBSP. Odds keep a decimal point.", ru: "\u0412 \u0430\u043A\u0446\u0438\u044F\u0445 GMT-3 \u0441 \u043F\u0435\u0440\u0435\u0441\u0447\u0451\u0442\u043E\u043C \u0434\u0430\u0442\u044B. \u0412 \u0442\u0430\u0431\u043B\u0438\u0446\u0435 \u0432\u0430\u043B\u044E\u0442 \u2014 R$ 100; \u043A\u043E\u0434 BRL \u043F\u043E\u0441\u043B\u0435 \u0441\u0443\u043C\u043C\u044B \u0447\u0435\u0440\u0435\u0437 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B. \u041A\u043E\u044D\u0444\u0444\u0438\u0446\u0438\u0435\u043D\u0442\u044B \u0441 \u0442\u043E\u0447\u043A\u043E\u0439." },
-    az: { en: "\u20BC follows the amount with a space; $/\u20AC/\u20BD use NBSP. Keep the source currency unless conversion is required.", ru: "\u20BC \u043F\u043E\u0441\u043B\u0435 \u0441\u0443\u043C\u043C\u044B \u0447\u0435\u0440\u0435\u0437 \u043E\u0431\u044B\u0447\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u043B; $/\u20AC/\u20BD \u2014 \u0447\u0435\u0440\u0435\u0437 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439. \u041D\u0435 \u0437\u0430\u043C\u0435\u043D\u044F\u0439\u0442\u0435 \u0432\u0430\u043B\u044E\u0442\u0443 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u0430 \u0431\u0435\u0437 \u0443\u043A\u0430\u0437\u0430\u043D\u0438\u044F \u043D\u0430 \u043A\u043E\u043D\u0432\u0435\u0440\u0442\u0430\u0446\u0438\u044E." }
-  };
-  function exampleDate(profile) {
-    const separator = profile.dateSeparator ?? "/";
-    return profile.dateOrder === "YMD" ? `2026${separator}03${separator}17` : `17${separator}03${separator}2026`;
+  var CODE_KEY2 = "checkform-member-code-v1";
+  function memberCode() {
+    try {
+      return localStorage.getItem(CODE_KEY2) ?? "";
+    } catch {
+      return "";
+    }
   }
-  function quoteExample(style) {
-    return style === "guillemets" ? "\xAB\u2026\xBB" : style === "uk-single" ? "\u2018\u2026\u2019" : style === "double" ? '"\u2026"' : style === "curly-double" ? "\u201C\u2026\u201D" : "\u2014";
+  function currencyLines(rules = {}) {
+    return Object.entries(rules).map(([marker, rule]) => `${marker}; ${rule.placement === "prefix" ? "\u043F\u0435\u0440\u0435\u0434" : "\u043F\u043E\u0441\u043B\u0435"}; ${rule.space === "nbsp" ? "\u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439" : rule.space === " " ? "\u043F\u0440\u043E\u0431\u0435\u043B" : "\u0431\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B\u0430"}`).join("\n");
   }
-  function initLanguageRulesView({ getLocale: getLocale2 }) {
+  function parseCurrencyLines(text) {
+    const result = {};
+    for (const line of text.split(/\r?\n/u).map((part) => part.trim()).filter(Boolean)) {
+      const [marker, placement, space, extra] = line.split(";").map((part) => part?.trim());
+      if (!marker || extra || !["\u043F\u0435\u0440\u0435\u0434", "\u043F\u043E\u0441\u043B\u0435"].includes(placement) || !["\u0431\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B\u0430", "\u043F\u0440\u043E\u0431\u0435\u043B", "\u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439"].includes(space))
+        throw new Error(`\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0441\u0442\u0440\u043E\u043A\u0443 \u0432\u0430\u043B\u044E\u0442\u044B: ${line}`);
+      result[marker.toUpperCase()] = { placement: placement === "\u043F\u0435\u0440\u0435\u0434" ? "prefix" : "suffix", space: space === "\u043F\u0440\u043E\u0431\u0435\u043B" ? " " : space === "\u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u0439" ? "nbsp" : "" };
+    }
+    return result;
+  }
+  function initLanguageRulesView({ getLocale: getLocale2, onChange = () => {
+  } }) {
+    const form = $4("language-rule-form");
+    const status = $4("language-rule-status");
+    let api2 = "", sharedData2 = null, editingCode = "";
+    function showForm(code = "") {
+      editingCode = code;
+      $4("language-rule-form-title").textContent = code ? `\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u0440\u0430\u0432\u0438\u043B\u043E \xB7 ${code}` : "\u041D\u043E\u0432\u044B\u0439 \u044F\u0437\u044B\u043A";
+      $4("language-rule-code").value = code;
+      $4("language-rule-code").readOnly = Boolean(code);
+      $4("language-rule-base").disabled = Boolean(code);
+      const baseCode = code || $4("language-rule-base").value || "en";
+      const profile = LANGUAGE_PROFILES[baseCode] ?? LANGUAGE_PROFILES.en;
+      for (const [field, id] of Object.entries(FIELDS)) {
+        const value = field === "defaultTimezoneZone" ? profile[field] ?? ZONES[baseCode] ?? "Etc/UTC" : profile[field];
+        $4(id).value = field === "percentSpace" ? String(value) : value ?? "";
+      }
+      if (!code) $4("language-rule-label").value = "";
+      $4("language-rule-currency-rules").value = currencyLines(profile.currencyRules);
+      $4("language-rule-member-code").value = memberCode();
+      form.hidden = false;
+      form.scrollIntoView({ block: "nearest" });
+      $4(code ? "language-rule-label" : "language-rule-code").focus();
+    }
     function refresh() {
       const locale = getLocale2();
       for (const [id, key] of [
@@ -2965,32 +3076,144 @@
         ["language-rules-checks-title", "rulesChecksTitle"],
         ["language-rules-checks-copy", "rulesChecksCopy"]
       ]) $4(id).textContent = t(locale, key);
+      const base = $4("language-rule-base"), selected = base.value;
+      base.replaceChildren();
+      for (const [code, profile] of Object.entries(LANGUAGE_PROFILES)) base.add(new Option(`${profile.label} (${code})`, code));
+      base.value = selected && LANGUAGE_PROFILES[selected] ? selected : "en";
       const body = $4("language-rules-body");
       body.replaceChildren();
       for (const [code, profile] of Object.entries(LANGUAGE_PROFILES)) {
         const row = document.createElement("tr");
-        const numberExample = `12${profile.decimal}35 \xB7 12${profile.grouping === "nbsp" ? "\xA0" : profile.grouping}345`;
-        const cells = [
+        const group = profile.grouping === "nbsp" ? "\xA0" : profile.grouping;
+        const date = profile.dateOrder === "YMD" ? `2026${profile.dateSeparator}03${profile.dateSeparator}17` : profile.dateOrder === "MDY" ? `03${profile.dateSeparator}17${profile.dateSeparator}2026` : `17${profile.dateSeparator}03${profile.dateSeparator}2026`;
+        const currencySpace = profile.currencySpace === "nbsp" ? "\xA0" : profile.currencySpace;
+        const money = profile.currencyPlacement === "prefix" ? `\u20AC${currencySpace}100` : `100${currencySpace}\u20AC`;
+        const quote = { guillemets: "\xAB\u2026\xBB", "uk-single": "\u2018\u2026\u2019", double: '"\u2026"', "curly-double": "\u201C\u2026\u201D" }[profile.quoteStyle] ?? "\u2014";
+        const editor = sharedData2?.lastEditors?.[code];
+        for (const value of [
           `${profileLabel(locale, code, profile.label)} (${code})`,
           `${profile.dateFormat}
-${exampleDate(profile)}`,
-          numberExample,
-          CURRENCY_EXAMPLES[code],
+${date}`,
+          `12${profile.decimal}35 \xB7 12${group}345`,
+          money,
           `25${profile.percentSpace ? " " : ""}%`,
-          quoteExample(profile.quoteStyle),
-          `${NOTES[code][locale]}
-${GUIDE[code]}`
-        ];
-        for (const value of cells) {
+          quote,
+          `${editor ? `\u0418\u0437\u043C\u0435\u043D\u0438\u043B: ${editor.actor}
+` : ""}${Object.keys(profile.currencyRules ?? {}).length} \u0438\u0441\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0439 \u0434\u043B\u044F \u0432\u0430\u043B\u044E\u0442`
+        ]) {
           const cell = document.createElement("td");
           cell.textContent = value;
           row.append(cell);
         }
+        const action = document.createElement("td"), button = document.createElement("button");
+        button.type = "button";
+        button.className = "language-rule-edit";
+        button.dataset.languageRule = code;
+        button.textContent = locale === "ru" ? "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C" : "Edit";
+        action.append(button);
+        row.append(action);
         body.append(row);
       }
     }
+    async function refreshShared() {
+      try {
+        const configResponse = await fetch(new URL("data/collaboration-config.json", document.baseURI), { cache: "no-store" });
+        const config = configResponse.ok ? await configResponse.json() : {};
+        api2 = /^https:\/\//u.test(config.collabApi ?? "") ? config.collabApi.replace(/\/$/u, "") : "";
+        if (!api2) throw new Error("\u041E\u0431\u0449\u0438\u0435 \u044F\u0437\u044B\u043A\u043E\u0432\u044B\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B.");
+        const response = await fetch(`${api2}/v1/language-rules`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u043F\u0440\u0430\u0432\u0438\u043B: ${response.status}`);
+        const data = await response.json();
+        if (!setSharedLanguageRules(data)) throw new Error("\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0435 \u044F\u0437\u044B\u043A\u043E\u0432\u044B\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430.");
+        sharedData2 = data;
+        onChange();
+        refresh();
+        status.textContent = `\u041E\u0431\u0449\u0438\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u044B \xB7 \u0432\u0435\u0440\u0441\u0438\u044F ${data.version}.`;
+        return true;
+      } catch (error) {
+        status.textContent = error.message;
+        return false;
+      }
+    }
+    $4("language-rule-new").addEventListener("click", () => showForm());
+    $4("language-rule-cancel").addEventListener("click", () => {
+      form.hidden = true;
+    });
+    $4("language-rule-base").addEventListener("change", () => {
+      if (editingCode) return;
+      const code = $4("language-rule-code").value, label = $4("language-rule-label").value;
+      showForm();
+      $4("language-rule-code").value = code;
+      $4("language-rule-label").value = label;
+    });
+    $4("language-rules-body").addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-language-rule]");
+      if (button) showForm(button.dataset.languageRule);
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        if (!sharedData2 || !api2) throw new Error("\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 \u043E\u0431\u0449\u0438\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430.");
+        const code = $4("language-rule-code").value.trim();
+        if (LANGUAGE_PROFILES[code] && !editingCode) throw new Error("\u0422\u0430\u043A\u043E\u0439 \u044F\u0437\u044B\u043A \u0443\u0436\u0435 \u0435\u0441\u0442\u044C. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \xAB\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C\xBB.");
+        const base = LANGUAGE_PROFILES[editingCode || $4("language-rule-base").value] ?? LANGUAGE_PROFILES.en;
+        const profile = { ...base };
+        for (const [field, id] of Object.entries(FIELDS)) profile[field] = field === "percentSpace" ? $4(id).value === "true" : $4(id).value;
+        profile.quoteStyle ||= null;
+        profile.currencyRules = parseCurrencyLines($4("language-rule-currency-rules").value);
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: profile.defaultTimezoneZone });
+        } catch {
+          throw new Error("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u044E\u0449\u0438\u0439 \u0447\u0430\u0441\u043E\u0432\u043E\u0439 \u043F\u043E\u044F\u0441 \u0441\u0442\u043E\u043B\u0438\u0446\u044B, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 Europe/Paris.");
+        }
+        if (!validLanguageProfile(profile)) throw new Error("\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u043E\u043B\u044F: \u0434\u0435\u0441\u044F\u0442\u0438\u0447\u043D\u044B\u0439 \u0437\u043D\u0430\u043A \u0438 \u0440\u0430\u0437\u0434\u0435\u043B\u0438\u0442\u0435\u043B\u044C \u0442\u044B\u0441\u044F\u0447 \u0434\u043E\u043B\u0436\u043D\u044B \u0440\u0430\u0437\u043B\u0438\u0447\u0430\u0442\u044C\u0441\u044F.");
+        const personalCode = $4("language-rule-member-code").value.trim() || memberCode();
+        if (!personalCode) throw new Error("\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043B\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0434.");
+        status.textContent = "\u0421\u043E\u0445\u0440\u0430\u043D\u044F\u044E \u044F\u0437\u044B\u043A\u043E\u0432\u043E\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u043E\u2026";
+        const response = await fetch(`${api2}/v1/language-rule-changes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${personalCode}` },
+          body: JSON.stringify({ code, profile, baseVersion: sharedData2.version })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `\u041E\u0448\u0438\u0431\u043A\u0430 ${response.status}`);
+        form.hidden = true;
+        await refreshShared();
+        status.textContent = `\u041F\u0440\u0430\u0432\u0438\u043B\u043E \u043E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D\u043E \xB7 \u0432\u0435\u0440\u0441\u0438\u044F ${result.version}, \u0430\u0432\u0442\u043E\u0440 ${result.actor}.`;
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    });
+    $4("language-rule-access").addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-invite]");
+      if (!button) return;
+      const output = $4("language-rule-invite-result");
+      const adminCode = $4("language-rule-admin-code").value.trim() || memberCode();
+      if (!adminCode || !api2) {
+        output.textContent = "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0432\u0430\u0448 \u043B\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0434 \u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 \u043E\u0431\u0449\u0438\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430.";
+        return;
+      }
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = crypto.getRandomValues(new Uint8Array(20));
+      const code = [...bytes].map((byte) => alphabet[byte & 31]).join("").match(/.{1,5}/gu).join("-");
+      button.disabled = true;
+      try {
+        const response = await fetch(`${api2}/v1/invite`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminCode}` },
+          body: JSON.stringify({ memberId: button.dataset.invite, code })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `\u041E\u0448\u0438\u0431\u043A\u0430 ${response.status}`);
+        output.textContent = `${result.memberId}: ${code} \xB7 \u0421\u043A\u043E\u043F\u0438\u0440\u0443\u0439\u0442\u0435 \u0441\u0435\u0439\u0447\u0430\u0441; \u043A\u043E\u0434 \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u043E \u043D\u0435 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F.`;
+      } catch (error) {
+        output.textContent = error.message;
+        button.disabled = false;
+      }
+    });
     refresh();
-    return { refresh };
+    void refreshShared();
+    return { refresh, refreshShared };
   }
 
   // src/text-segmentation.js
@@ -3155,7 +3378,7 @@ ${GUIDE[code]}`
   }
   function updateProfileRulesVisibility() {
     const rules = document.querySelector(".profile-rules");
-    const hasBothTexts = Boolean(sourceText.value.trim() && targetText.value.trim());
+    const hasBothTexts = Boolean(sourceText.value.trim() && targetText.value.trim()) && !$5("qa-view").hidden;
     if (rules) rules.hidden = !hasBothTexts;
     $5("header-main")?.classList.toggle("has-profile-rules", hasBothTexts);
   }
@@ -3176,7 +3399,7 @@ ${GUIDE[code]}`
     const currencyRule2 = profile.currencyRules?.[currencyMarker] ?? { placement: profile.currencyPlacement, space: profile.currencySpace };
     const currencySpace = currencyRule2.space === "nbsp" ? "\xA0" : currencyRule2.space ?? "";
     const currencyExample = currencyRule2.placement === "prefix" ? `${currencyMarker}${currencySpace}100` : `100${currencySpace}${currencyMarker}`;
-    const quoteExample2 = profile.quoteStyle === "guillemets" ? "\xAB\u2026\xBB" : profile.quoteStyle === "uk-single" ? "\u2018\u2026\u2019" : profile.quoteStyle === "double" ? '"\u2026"' : profile.quoteStyle === "curly-double" ? "\u201C\u2026\u201D" : t(currentLocale, "notSpecified");
+    const quoteExample = profile.quoteStyle === "guillemets" ? "\xAB\u2026\xBB" : profile.quoteStyle === "uk-single" ? "\u2018\u2026\u2019" : profile.quoteStyle === "double" ? '"\u2026"' : profile.quoteStyle === "curly-double" ? "\u201C\u2026\u201D" : t(currentLocale, "notSpecified");
     const rows = [
       [t(currentLocale, "dateFormat"), profile.dateFormat ?? t(currentLocale, "notSpecified")],
       [t(currentLocale, "targetTimezone"), timezoneRule.mode === "source" ? t(currentLocale, "gmtInherit") : timezoneRule.mode === "equivalent" ? t(currentLocale, "gmtEquivalent") : timezoneRule.mode === "seasonal" ? `${t(currentLocale, "gmtSeasonal")} \xB7 ${timezoneRule.zone}` : formatTimezone(timezoneRule.label, timezoneRule.offsetMinutes)],
@@ -3184,7 +3407,7 @@ ${GUIDE[code]}`
       [t(currentLocale, "thousandSeparator"), separatorLabel(profile.grouping)],
       [t(currentLocale, "currencyFormat"), `${currencyExample}${code === "az" ? " \xB7 850\xA0$" : ""} (${currencyRule2.placement === "prefix" ? t(currentLocale, "before") : t(currentLocale, "after")})`],
       [t(currentLocale, "percentageFormat"), `100${profile.percentSpace ? " " : ""}%`],
-      [t(currentLocale, "quotationMarks"), quoteExample2]
+      [t(currentLocale, "quotationMarks"), quoteExample]
     ];
     body.replaceChildren();
     for (const [label, value] of rows) {
@@ -3549,7 +3772,7 @@ ${range.hint}`;
     filesCommitted = false;
     issuePreferences.clear();
     $5("check-currency").checked = true;
-    setFindingsDocked(false);
+    setFindingsDocked(true);
     $5("qa-view").style.removeProperty("--findings-width");
     sourceLanguage.value = "auto";
     targetLanguage.value = "auto";
@@ -3566,6 +3789,7 @@ ${range.hint}`;
     $5("dock-findings").setAttribute("aria-pressed", String(findingsDocked));
     $5("dock-findings").textContent = t(currentLocale, findingsDocked ? "bottomView" : "sideView");
   }
+  setFindingsDocked(true);
   $5("dock-findings").addEventListener("click", () => setFindingsDocked(!findingsDocked));
   $5("drag-findings").addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
@@ -3649,7 +3873,12 @@ ${range.hint}`;
   });
   var glossaryCollab = initGlossaryCollab({ onChange: render, refreshView: () => glossaryView.refresh() });
   gmtView = initGmtView({ getLocale: () => currentLocale, onChange: render });
-  languageRulesView = initLanguageRulesView({ getLocale: () => currentLocale });
+  languageRulesView = initLanguageRulesView({ getLocale: () => currentLocale, onChange: () => {
+    populateLanguageOptions();
+    render();
+    glossaryView.refresh();
+    void gmtView.refreshShared();
+  } });
   for (const tab of document.querySelectorAll(".workspace-tab")) {
     tab.addEventListener("click", () => {
       const view = tab.dataset.view;
@@ -3657,6 +3886,7 @@ ${range.hint}`;
       $5("glossary-view").hidden = view !== "glossary";
       $5("gmt-view").hidden = view !== "gmt";
       $5("language-rules-view").hidden = view !== "rules";
+      updateProfileRulesVisibility();
       for (const button of document.querySelectorAll(".workspace-tab")) {
         const active = button === tab;
         button.classList.toggle("active", active);
@@ -3668,11 +3898,12 @@ ${range.hint}`;
         glossaryCollab.refreshSharedGlossary();
       }
       if (view === "gmt") gmtView.refreshShared();
-      if (view === "rules") languageRulesView.refresh();
+      if (view === "rules") void languageRulesView.refreshShared();
     });
   }
   setInterval(() => gmtView.refreshShared(), 5 * 60 * 1e3);
   setInterval(() => glossaryCollab.refreshSharedGlossary(), 5 * 60 * 1e3);
+  setInterval(() => languageRulesView.refreshShared(), 5 * 60 * 1e3);
   applyTranslations();
   render();
   var glossaryLink = new URLSearchParams(location.search);

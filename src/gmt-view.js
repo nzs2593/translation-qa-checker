@@ -1,5 +1,5 @@
 import { LANGUAGE_PROFILES } from "./profiles.js";
-import { formatTimezone, getTimezoneRule, seasonalOffsetMinutes, selectedSeasonOffsetMinutes, setSharedTimezoneRules, timezoneSourceLanguage, TIMEZONE_ZONES } from "./timezone-rules.js";
+import { defaultTimezoneZone, formatTimezone, getTimezoneRule, seasonalOffsetMinutes, selectedSeasonOffsetMinutes, setSharedTimezoneRules, timezoneSourceLanguage } from "./timezone-rules.js";
 import { profileLabel, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -66,7 +66,7 @@ export function initGmtView({ getLocale, onChange }) {
       }
       const source = document.createElement("td");
       const sourceCode = timezoneSourceLanguage(code);
-      source.textContent = profileLabel(locale, sourceCode, LANGUAGE_PROFILES[sourceCode].label);
+      source.textContent = profileLabel(locale, sourceCode, LANGUAGE_PROFILES[sourceCode]?.label ?? "English");
       const modeCell = document.createElement("td");
       const mode = document.createElement("select"); mode.dataset.field = "mode";
       mode.add(new Option(t(locale, "gmtInherit"), "source"));
@@ -82,7 +82,8 @@ export function initGmtView({ getLocale, onChange }) {
       const offset = document.createElement("input"); offset.dataset.field = "offset";
       offset.type = "number"; offset.min = "-12"; offset.max = "14"; offset.step = "0.25";
       offset.value = String(rule.offsetMinutes / 60);
-      offset.disabled = rule.mode !== "fixed" || ["MSK", "МСК"].includes(rule.label);
+      offset.disabled = false;
+      offset.title = "Изменение числа переключит правило на заданное смещение GMT";
       offset.setAttribute("aria-label", `${code} · ${t(locale, "gmtOffset")}`); offsetCell.append(offset);
       const seasonCell = document.createElement("td");
       const group = document.createElement("div"); group.className = "gmt-season-buttons";
@@ -95,19 +96,13 @@ export function initGmtView({ getLocale, onChange }) {
       }
       seasonCell.append(group);
       if (rule.mode === "seasonal") {
-        const zone = document.createElement("select"); zone.dataset.field = "zone";
-        zone.setAttribute("aria-label", `${code} · часовой пояс`);
-        for (const [languageCode, zoneName] of Object.entries(TIMEZONE_ZONES)) {
-          if (![...zone.options].some((option) => option.value === zoneName)) zone.add(new Option(zoneName, zoneName));
-        }
-        zone.value = rule.zone ?? TIMEZONE_ZONES[code];
-        seasonCell.prepend(zone);
         const offsets = document.createElement("div"); offsets.className = "gmt-custom-offsets";
-        for (const [season, caption, month] of [["winter", "Зима", 0], ["summer", "Лето", 6]]) {
+        const southern = /^(?:America\/Argentina\/Buenos_Aires|America\/Sao_Paulo)$/u.test(rule.zone ?? defaultTimezoneZone(code));
+        for (const [season, caption, month] of [["winter", "Зима", southern ? 6 : 0], ["summer", "Лето", southern ? 0 : 6]]) {
           const field = document.createElement("label"); field.textContent = `${caption} GMT `;
           const input = document.createElement("input"); input.type = "number"; input.step = "0.25";
           input.min = "-12"; input.max = "14"; input.dataset.field = `${season}Offset`;
-          input.value = String((rule[`${season}OffsetMinutes`] ?? seasonalOffsetMinutes(rule.zone, Date.UTC(2026, month, 15))) / 60);
+          input.value = String((rule[`${season}OffsetMinutes`] ?? seasonalOffsetMinutes(rule.zone ?? defaultTimezoneZone(code), Date.UTC(2026, month, 15))) / 60);
           input.setAttribute("aria-label", `${code} · ${caption.toLowerCase()} · GMT часы`);
           field.append(input); offsets.append(field);
         }
@@ -129,18 +124,20 @@ export function initGmtView({ getLocale, onChange }) {
 
   async function saveRow(row, input, requestedSeason = null) {
     const code = row.dataset.language;
-    const mode = requestedSeason ? "seasonal" : row.querySelector('[data-field="mode"]').value;
-    const label = row.querySelector('[data-field="label"]').value;
+    const editingFixedOffset = input.dataset.field === "offset";
+    const mode = requestedSeason ? "seasonal" : editingFixedOffset ? "fixed" : row.querySelector('[data-field="mode"]').value;
+    const label = editingFixedOffset && ["MSK", "МСК"].includes(row.querySelector('[data-field="label"]').value)
+      ? "GMT" : row.querySelector('[data-field="label"]').value;
     const offset = Number(row.querySelector('[data-field="offset"]').value);
     const next = {
       mode, label: mode === "seasonal" ? "GMT" : label,
       offsetMinutes: mode === "seasonal" ? 0 : ["MSK", "МСК"].includes(label) ? 180 : Math.round(offset * 60),
-      ...(mode === "seasonal" ? { zone: row.querySelector('[data-field="zone"]')?.value ?? getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code],
+      ...(mode === "seasonal" ? { zone: defaultTimezoneZone(code),
         season: requestedSeason ?? getTimezoneRule(code).season ?? "auto",
         winterOffsetMinutes: Math.round(Number(row.querySelector('[data-field="winterOffset"]')?.value ??
-          seasonalOffsetMinutes(getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code], Date.UTC(2026, 0, 15)) / 60) * 60),
+          seasonalOffsetMinutes(defaultTimezoneZone(code), Date.UTC(2026, ["es-AR", "pt-BR"].includes(code) ? 6 : 0, 15)) / 60) * 60),
         summerOffsetMinutes: Math.round(Number(row.querySelector('[data-field="summerOffset"]')?.value ??
-          seasonalOffsetMinutes(getTimezoneRule(code).zone ?? TIMEZONE_ZONES[code], Date.UTC(2026, 6, 15)) / 60) * 60) } : {})
+          seasonalOffsetMinutes(defaultTimezoneZone(code), Date.UTC(2026, ["es-AR", "pt-BR"].includes(code) ? 0 : 6, 15)) / 60) * 60) } : {})
     };
     if (!Number.isFinite(offset) || (mode === "fixed" && !["MSK", "МСК"].includes(label) &&
       Math.abs(offset * 60 - next.offsetMinutes) > 0.001) ||

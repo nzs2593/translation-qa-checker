@@ -190,6 +190,28 @@ assert.equal(currencyFormatWithComparisonOff("The bonus is €1,500.", "Bonus 1.
 assert.equal(currencyFormatWithComparisonOff("The bonus is €100.", "Bono 100€.", "es").length, 0);
 assert.equal(currencyFormatWithComparisonOff("The bonus is AR$100.", "Bono 100AR$.", "es").length, 0);
 assert.equal(currencyFormatWithComparisonOff("The bonus is R$100.", "Bônus R$ 100.", "pt-BR").length, 0);
+for (const [source, target, language, expected] of [
+  ["The prize is $12,345.", "El premio es 12.345$.", "es", false],
+  ["The prize is $12,345.", "El premio es 12345$.", "es", true],
+  ["The prize is €12,345.", "Приз — 12\u00a0345\u00a0€.", "az", false],
+  ["The prize is €12,345.", "Приз — 12 345\u00a0€.", "az", true],
+  ["The prize is €12,345.", "Приз — 12345\u00a0€.", "az", true],
+  ["The prize is $1,000.", "Приз — 1000\u00a0$.", "az", false]
+]) {
+  assert.equal(currencyFormatWithComparisonOff(source, target, language)
+    .some((issue) => issue.error_type === "CURRENCY_NUMBER_FORMAT"), expected, `${language}: ${target}`);
+}
+const plainGrouping = (source, target, language) => runRuleEngine({
+  source, target, sourceLanguage: "en", targetLanguage: language, glossaryRows: [], checkCurrency: false
+}).some((issue) => issue.error_type === "NUMBER_FORMAT");
+assert.equal(plainGrouping("There are 12,345 entries.", "Hay 12.345 entradas.", "es"), false);
+assert.equal(plainGrouping("There are 12,345 entries.", "Hay 12,345 entradas.", "es"), true);
+assert.equal(plainGrouping("There are 12,345 entries.", "Hay 12345 entradas.", "es"), true);
+assert.equal(plainGrouping("There are 1,000 entries.", "Есть 1000 записей.", "ru"), false);
+assert.equal(plainGrouping("There are 12,345 entries.", "Есть 12\u00a0345 записей.", "ru"), false);
+assert.equal(plainGrouping("There are 12,345 entries.", "Есть 12 345 записей.", "ru"), true);
+assert.equal(plainGrouping("There are 12,345 entries.", "Есть 12345 записей.", "ru"), true);
+assert.equal(plainGrouping("Published in 2026.", "Опубликовано в 2026.", "ru"), false);
 
 const percentageAfterSpanishDel = runRuleEngine({
   source: "However, to get you back in the game, we’ll give you a 50% Casino Bonus based on your next deposit.",

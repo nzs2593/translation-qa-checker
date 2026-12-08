@@ -7,6 +7,9 @@ export const TIMEZONE_ZONES = Object.freeze({
   "uz-Cyrl": "Asia/Tashkent", "uz-Latn": "Asia/Tashkent", uk: "Europe/Kyiv", mn: "Asia/Ulaanbaatar",
   da: "Europe/Copenhagen", "pt-BR": "America/Sao_Paulo", az: "Asia/Baku"
 });
+export function defaultTimezoneZone(code) {
+  return LANGUAGE_PROFILES[code]?.defaultTimezoneZone ?? TIMEZONE_ZONES[code] ?? "Etc/UTC";
+}
 const DEFAULTS = Object.freeze(Object.fromEntries(Object.keys(LANGUAGE_PROFILES).map((code) => [code,
   code === "es-AR" || code === "pt-BR" ? { mode: "fixed", label: "GMT", offsetMinutes: -180 }
     : code === "ru" ? { mode: "fixed", label: "МСК", offsetMinutes: 180 }
@@ -26,7 +29,7 @@ let shared = {};
 export function setSharedTimezoneRules(data) {
   if (data?.schema !== "checkform-shared-timezones-v1" || !Number.isInteger(data.version) ||
       !data.overrides || typeof data.overrides !== "object" || Array.isArray(data.overrides) ||
-      Object.entries(data.overrides).some(([code, rule]) => !(code in DEFAULTS) || !validTimezoneRule(rule))) return false;
+      Object.entries(data.overrides).some(([code, rule]) => !(code in LANGUAGE_PROFILES) || !validTimezoneRule(rule))) return false;
   shared = Object.fromEntries(Object.entries(data.overrides).map(([code, rule]) => [code, { ...rule }]));
   return true;
 }
@@ -43,7 +46,9 @@ export function validTimezoneRule(rule) {
   return Boolean(rule && ["source", "fixed", "equivalent", "seasonal"].includes(rule.mode) &&
     ["GMT", "UTC", "MSK", "МСК"].includes(rule.label) &&
     Number.isInteger(rule.offsetMinutes) && rule.offsetMinutes >= -720 && rule.offsetMinutes <= 840 &&
-    (rule.mode !== "seasonal" || Object.values(TIMEZONE_ZONES).includes(rule.zone) &&
+    (rule.mode !== "seasonal" || typeof rule.zone === "string" && (() => {
+      try { new Intl.DateTimeFormat("en", { timeZone: rule.zone }); return true; } catch { return false; }
+    })() &&
       [rule.winterOffsetMinutes, rule.summerOffsetMinutes].every((value) => value == null ||
         Number.isInteger(value) && value >= -720 && value <= 840) &&
       (rule.season == null || ["auto", "summer", "winter"].includes(rule.season))) &&
@@ -54,21 +59,21 @@ export function loadTimezoneRules(storage = browserStorage()) {
   try {
     const parsed = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "{}");
     edits = Object.fromEntries(Object.entries(parsed ?? {}).filter(([code, rule]) =>
-      code in DEFAULTS && validTimezoneRule(rule)));
+      code in LANGUAGE_PROFILES && validTimezoneRule(rule)));
   } catch { edits = {}; }
   return getTimezoneRules();
 }
 
 export function getTimezoneRules() {
-  return Object.fromEntries(Object.entries(DEFAULTS).map(([code, rule]) => [code, { ...(shared[code] ?? edits[code] ?? rule) }]));
+  return Object.fromEntries(Object.keys(LANGUAGE_PROFILES).map((code) => [code, getTimezoneRule(code)]));
 }
 
 export function getTimezoneRule(code) {
-  return { ...(shared[code] ?? edits[code] ?? DEFAULTS[code] ?? DEFAULTS.en) };
+  return { ...(shared[code] ?? edits[code] ?? DEFAULTS[code] ?? { mode: "source", label: "GMT", offsetMinutes: 0 }) };
 }
 
 export function updateTimezoneRule(code, rule, storage = browserStorage()) {
-  if (!(code in DEFAULTS) || !validTimezoneRule(rule)) return false;
+  if (!(code in LANGUAGE_PROFILES) || !validTimezoneRule(rule)) return false;
   const next = { ...edits, [code]: { mode: rule.mode, label: rule.label, offsetMinutes: rule.offsetMinutes,
     ...(rule.mode === "seasonal" ? { zone: rule.zone, season: rule.season ?? "auto",
       ...(rule.winterOffsetMinutes != null ? { winterOffsetMinutes: rule.winterOffsetMinutes } : {}),
@@ -97,11 +102,21 @@ export function seasonalOffsetMinutes(zone, utcMillis) {
 
 export function selectedSeasonOffsetMinutes(rule, utcMillis) {
   if (!Number.isFinite(utcMillis)) return null;
-  if (!rule?.season || rule.season === "auto") return seasonalOffsetMinutes(rule.zone, utcMillis);
+  if (!rule?.season || rule.season === "auto") {
+    const actual = seasonalOffsetMinutes(rule.zone, utcMillis);
+    if (actual == null) return null;
+    const year = new Date(utcMillis).getUTCFullYear();
+    const southern = /^(?:America\/Argentina\/Buenos_Aires|America\/Sao_Paulo)$/u.test(rule.zone);
+    const summer = seasonalOffsetMinutes(rule.zone, Date.UTC(year, southern ? 0 : 6, 15, 12));
+    const winter = seasonalOffsetMinutes(rule.zone, Date.UTC(year, southern ? 6 : 0, 15, 12));
+    const manual = summer !== winter && actual === summer ? rule.summerOffsetMinutes : rule.winterOffsetMinutes;
+    return Number.isInteger(manual) ? manual : actual;
+  }
   const manual = rule.season === "summer" ? rule.summerOffsetMinutes : rule.winterOffsetMinutes;
   if (Number.isInteger(manual)) return manual;
   const year = new Date(utcMillis).getUTCFullYear();
-  return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? 6 : 0, 15, 12));
+  const southern = /^(?:America\/Argentina\/Buenos_Aires|America\/Sao_Paulo)$/u.test(rule.zone);
+  return seasonalOffsetMinutes(rule.zone, Date.UTC(year, rule.season === "summer" ? southern ? 0 : 6 : southern ? 6 : 0, 15, 12));
 }
 
 export function expectedTimezone(rule, sourceTimezone, utcMillis = null) {

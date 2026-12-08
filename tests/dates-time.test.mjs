@@ -73,6 +73,10 @@ const danishOptions = { sourceProfile: english, targetProfile: getProfile("da"),
 const danishWinter = { ...getTimezoneRule("da"), season: "winter" };
 const danishSummer = { ...getTimezoneRule("da"), season: "summer" };
 assert.equal(selectedSeasonOffsetMinutes(danishWinter, Date.UTC(2026, 6, 15)), 60);
+assert.equal(selectedSeasonOffsetMinutes({ mode: "seasonal", zone: "Europe/Copenhagen", season: "auto",
+  winterOffsetMinutes: 0, summerOffsetMinutes: 180 }, Date.UTC(2026, 0, 15)), 0);
+assert.equal(selectedSeasonOffsetMinutes({ mode: "seasonal", zone: "Europe/Copenhagen", season: "auto",
+  winterOffsetMinutes: 0, summerOffsetMinutes: 180 }, Date.UTC(2026, 6, 15)), 180);
 assert.equal(selectedSeasonOffsetMinutes(danishSummer, Date.UTC(2026, 0, 15)), 120);
 assert.deepEqual(checkDatesAndTime("20:59 GMT on 15/01/2026", "22:59 GMT+2 on 15/01/2026", {
   sourceProfile: english, targetProfile: getProfile("da"), targetTimezoneRule: danishSummer

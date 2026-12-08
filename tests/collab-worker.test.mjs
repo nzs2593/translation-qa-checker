@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { applyBulkChanges, applyChange, applyTimezoneChange, codeHash } from "../collab-worker/index.js";
+import { applyBulkChanges, applyChange, applyLanguageRuleChange, applyTimezoneChange, codeHash } from "../collab-worker/index.js";
+import { LANGUAGE_PROFILES, setSharedLanguageRules } from "../src/profiles.js";
 import { expectedTimezone, selectedSeasonOffsetMinutes } from "../src/timezone-rules.js";
 
 const base = { schema: "checkform-shared-glossary-v1", version: 1, updatedAt: null,
@@ -63,4 +64,15 @@ assert.equal(batch.data.customRows[0].terms["es-AR"], "otra cuenta");
 assert.equal(batch.audit.count, 2);
 assert.throws(() => applyBulkChanges(structuredClone(base), { baseVersion: 1, changes: [replace,
   { mode: "replace", rowId: 7, language: "es-AR", sourceTerm: "account", previous: "wrong", value: "bad" }] }, "zakharov.n"), /Перевод/u);
+const languageRules = { schema: "checkform-shared-language-rules-v1", version: 1, updatedAt: null, profiles: {} };
+const french = { ...LANGUAGE_PROFILES.es, label: "French", defaultTimezoneZone: "Europe/Paris" };
+const frenchChange = applyLanguageRuleChange(structuredClone(languageRules), { code: "fr", profile: french, baseVersion: 1 }, "afonina.v");
+assert.equal(frenchChange.data.profiles.fr.label, "French");
+assert.equal(frenchChange.audit.actor, "afonina.v");
+assert.equal(setSharedLanguageRules(frenchChange.data), true);
+assert.equal(LANGUAGE_PROFILES.fr.grouping, ".");
+assert.equal(applyTimezoneChange(structuredClone(timezones), { language: "fr", baseVersion: 1,
+  rule: { mode: "seasonal", label: "GMT", offsetMinutes: 0, zone: "Europe/Paris", season: "auto" } }, "morokhina.i").data.overrides.fr.zone, "Europe/Paris");
+assert.throws(() => applyLanguageRuleChange(structuredClone(frenchChange.data), { code: "fr", profile: french, baseVersion: 1 }, "zakharov.n"), /обновлена/u);
+assert.equal(setSharedLanguageRules(languageRules), true);
 console.log("Collaboration worker tests passed");

@@ -150,20 +150,21 @@ export function initGlossaryView({ getLocale, getGoalLanguage, onChange }) {
         const cell = makeTermCell(item, target, t(locale, "glossaryMissing"));
         while (cell.firstChild) entry.append(cell.firstChild);
         to.append(entry);
-        if (Number.isInteger(item.id)) {
-          const propose = document.createElement("button");
-          propose.type = "button"; propose.className = "glossary-propose-button";
-          propose.dataset.proposeRow = String(item.id);
-          propose.dataset.proposeMode = "replace";
-          propose.textContent = locale === "ru" ? "Изменить" : "Edit";
-          actions.append(propose);
-        }
+      }
+      const publishedEntry = group.find((item) => Number.isInteger(item.id));
+      if (publishedEntry) {
+        const propose = document.createElement("button");
+        propose.type = "button"; propose.className = "glossary-propose-button";
+        propose.dataset.proposeRow = String(publishedEntry.id);
+        propose.dataset.proposeMode = "replace";
+        propose.textContent = locale === "ru" ? "Изменить" : "Edit";
+        actions.append(propose);
       }
       const variant = document.createElement("button");
       variant.type = "button"; variant.className = "glossary-variant-button";
-      variant.dataset.proposeRow = String(row.id);
+      variant.dataset.proposeRow = String(publishedEntry?.id ?? row.id);
       variant.dataset.proposeMode = "add";
-      variant.textContent = locale === "ru" ? "+ Вариант" : "+ Variant";
+      variant.textContent = locale === "ru" ? "Добавить" : "Add";
       actions.append(variant);
       tr.append(number, from, to, notes, actions);
       fragment.append(tr);

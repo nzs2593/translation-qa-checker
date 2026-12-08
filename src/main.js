@@ -155,7 +155,7 @@ function renderErrorTable() {
 
 function updateProfileRulesVisibility() {
   const rules = document.querySelector(".profile-rules");
-  const hasBothTexts = Boolean(sourceText.value.trim() && targetText.value.trim());
+  const hasBothTexts = Boolean(sourceText.value.trim() && targetText.value.trim()) && !$("qa-view").hidden;
   if (rules) rules.hidden = !hasBothTexts;
   $("header-main")?.classList.toggle("has-profile-rules", hasBothTexts);
 }
@@ -485,7 +485,7 @@ $("reset-workspace").addEventListener("click", () => {
   filesCommitted = false;
   issuePreferences.clear();
   $("check-currency").checked = true;
-  setFindingsDocked(false);
+  setFindingsDocked(true);
   $("qa-view").style.removeProperty("--findings-width");
   sourceLanguage.value = "auto";
   targetLanguage.value = "auto";
@@ -503,6 +503,7 @@ function setFindingsDocked(docked) {
   $("dock-findings").setAttribute("aria-pressed", String(findingsDocked));
   $("dock-findings").textContent = t(currentLocale, findingsDocked ? "bottomView" : "sideView");
 }
+setFindingsDocked(true);
 $("dock-findings").addEventListener("click", () => setFindingsDocked(!findingsDocked));
 $("drag-findings").addEventListener("pointerdown", (event) => {
   if (event.button !== 0) return;
@@ -586,7 +587,12 @@ glossaryView = initGlossaryView({
 });
 const glossaryCollab = initGlossaryCollab({ onChange: render, refreshView: () => glossaryView.refresh() });
 gmtView = initGmtView({ getLocale: () => currentLocale, onChange: render });
-languageRulesView = initLanguageRulesView({ getLocale: () => currentLocale });
+languageRulesView = initLanguageRulesView({ getLocale: () => currentLocale, onChange: () => {
+  populateLanguageOptions();
+  render();
+  glossaryView.refresh();
+  void gmtView.refreshShared();
+} });
 
 for (const tab of document.querySelectorAll(".workspace-tab")) {
   tab.addEventListener("click", () => {
@@ -595,6 +601,7 @@ for (const tab of document.querySelectorAll(".workspace-tab")) {
     $("glossary-view").hidden = view !== "glossary";
     $("gmt-view").hidden = view !== "gmt";
     $("language-rules-view").hidden = view !== "rules";
+    updateProfileRulesVisibility();
     for (const button of document.querySelectorAll(".workspace-tab")) {
       const active = button === tab;
       button.classList.toggle("active", active);
@@ -603,12 +610,13 @@ for (const tab of document.querySelectorAll(".workspace-tab")) {
     }
     if (view === "glossary") { glossaryView.refresh(); glossaryCollab.refreshSharedGlossary(); }
     if (view === "gmt") gmtView.refreshShared();
-    if (view === "rules") languageRulesView.refresh();
+    if (view === "rules") void languageRulesView.refreshShared();
   });
 }
 
 setInterval(() => gmtView.refreshShared(), 5 * 60 * 1000);
 setInterval(() => glossaryCollab.refreshSharedGlossary(), 5 * 60 * 1000);
+setInterval(() => languageRulesView.refreshShared(), 5 * 60 * 1000);
 
 applyTranslations();
 render();

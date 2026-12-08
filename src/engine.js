@@ -321,10 +321,6 @@ function addSpacingChecks(target, targetProfile, issues) {
   if (trailing) issues.push(createIssue({ error_type: "TRAILING_SPACE", pool: "Spacing", severity: "Minor", location_in_target: location(trailing.index, trailing.index + trailing[0].length), explanation: "Target contains a space at the end of a line." }));
   const beforePunctuation = target.match(/[ \t]+[,.!?;:]/);
   if (beforePunctuation) issues.push(createIssue({ error_type: "SPACE_BEFORE_PUNCTUATION", pool: "Spacing", severity: "Minor", location_in_target: location(beforePunctuation.index, beforePunctuation.index + beforePunctuation[0].length), explanation: "There is an unnecessary space before punctuation." }));
-  if (targetProfile.grouping === "nbsp") {
-    const regularGrouped = target.match(/\d \d{3}(?: \d{3})*/);
-    if (regularGrouped) issues.push(createIssue({ error_type: "NON_BREAKING_SPACE", pool: "Spacing", severity: "Minor", location_in_target: location(regularGrouped.index, regularGrouped.index + regularGrouped[0].length), explanation: "Digit groups should use a non-breaking space in this language profile." }));
-  }
 }
 
 function addTimeFormatChecks(target, targetProfile, issues) {
@@ -337,14 +333,33 @@ function addTimeFormatChecks(target, targetProfile, issues) {
   }));
 }
 
-function addNumberFormatChecks(target, targetProfile, issues) {
+function groupingMinimum(profile) { return profile.grouping === "nbsp" ? 5 : 4; }
+
+function validGroupedNumber(raw, profile, strictDecimal = false) {
+  if (/[Kk]$/u.test(raw)) return true;
+  const grouping = profile.grouping === "nbsp" ? "\u00a0" : profile.grouping;
+  const escapedGrouping = grouping.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedDecimal = profile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const min = groupingMinimum(profile);
+  const plain = new RegExp(`^\\d{1,${min - 1}}(?:${escapedDecimal}\\d{1,${strictDecimal ? 2 : 3}})?$`, "u");
+  const grouped = new RegExp(`^\\d{1,3}(?:${escapedGrouping}\\d{3})+(?:${escapedDecimal}\\d{1,${strictDecimal ? 2 : 3}})?$`, "u");
+  return plain.test(raw) || grouped.test(raw);
+}
+
+function addNumberFormatChecks(source, target, sourceProfile, targetProfile, issues) {
+  const sourceTokens = numberTokens(source, sourceProfile);
   for (const token of numberTokens(target, targetProfile)) {
-    const separators = [...token.raw.matchAll(/[.,\u00a0 ](?=\d{3}(?:[.,\u00a0 ]|$))/g)].map((match) => match[0]);
-    if (separators.length < 2) continue;
-    const expected = targetProfile.grouping === "nbsp" ? "\u00a0" : targetProfile.grouping;
-    if (separators.some((separator) => separator !== expected && !(expected === " " && separator === "\u00a0"))) {
-      issues.push(createIssue({ error_type: "NUMBER_FORMAT", pool: "Numbers", severity: "Minor", location_in_target: location(token.index, token.index + token.raw.length), explanation: `Digit groups should use ${targetProfile.grouping === "nbsp" ? "non-breaking spaces" : `“${targetProfile.grouping}”`} in this language profile.` }));
-      break;
+    if (currencyForNumber(target, token) || /^\d{4}$/u.test(token.raw) && /^(?:19|20)\d{2}$/u.test(token.raw)) continue;
+    const sameValue = sourceTokens.some((item) => item.normalized === token.normalized ||
+      item.raw.replace(/\D/gu, "") === token.raw.replace(/\D/gu, ""));
+    if (!sameValue) continue;
+    // A single locale decimal followed by three digits can be a real decimal.
+    // Only treat it as grouped if the source shows the same integer value.
+    const ambiguous = new RegExp(`^\\d{1,3}${targetProfile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\d{3}$`, "u").test(token.raw);
+    const sourceShowsInteger = sourceTokens.some((item) => item.normalized === token.raw.replace(/\D/gu, ""));
+    if (ambiguous && !sourceShowsInteger) continue;
+    if (ambiguous && sourceShowsInteger || !validGroupedNumber(token.raw, targetProfile)) {
+      issues.push(createIssue({ error_type: "NUMBER_FORMAT", pool: "Numbers", severity: "Minor", location_in_target: location(token.index, token.index + token.raw.length), explanation: `Use ${targetProfile.grouping === "nbsp" ? "a non-breaking space" : `“${targetProfile.grouping}”`} between digit groups; group values from ${groupingMinimum(targetProfile)} digits.` }));
     }
   }
 }
@@ -375,10 +390,7 @@ function sameCurrency(sourceMarker, targetMarker, sourceProfile) {
 
 function validCurrencyNumber(raw, profile) {
   if (["en", "es-AR"].includes(profile.locale) && /^\d+(?:[.,]\d+)?[Kk]$/u.test(raw)) return true;
-  const grouping = profile.grouping === "nbsp" ? "\u00a0" : profile.grouping;
-  const escapedGrouping = grouping.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const escapedDecimal = profile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^(?:\\d+|\\d{1,3}(?:${escapedGrouping}\\d{3})+)(?:${escapedDecimal}\\d{1,2})?$`).test(raw);
+  return validGroupedNumber(raw, profile, true);
 }
 
 function addCurrencyChecks(target, targetProfile, issues) {
@@ -464,7 +476,7 @@ function addQuotationChecks(target, targetProfile, issues) {
 function addLightChecks(source, target, sourceProfile, targetProfile, issues, checkCurrency = true) {
   addSpacingChecks(target, targetProfile, issues);
   addTimeFormatChecks(target, targetProfile, issues);
-  addNumberFormatChecks(target, targetProfile, issues);
+  addNumberFormatChecks(source, target, sourceProfile, targetProfile, issues);
   addPercentageChecks(target, targetProfile, issues);
   addCurrencyChecks(target, targetProfile, issues);
   if (checkCurrency) addCurrencyComparisons(source, target, sourceProfile, targetProfile, issues);
