@@ -279,7 +279,7 @@ function focusIssue(issue) {
     sourceText.setSelectionRange(sourceStart, sourceEnd > sourceStart ? sourceEnd : Math.min(sourceStart + 1, sourceText.value.length));
   }
   targetText.focus();
-  targetText.setSelectionRange(start, end > start ? end : Math.min(start + 1, targetText.value.length));
+  if (end > start) targetText.setSelectionRange(start, end);
   requestAnimationFrame(() => {
     const sourceLayer = $("source-highlight-layer");
     sourceLayer.scrollTop = sourceText.scrollTop;

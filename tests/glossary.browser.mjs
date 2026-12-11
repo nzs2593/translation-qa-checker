@@ -45,8 +45,8 @@ try {
   if (process.env.CHECKFORM_SCREENSHOT) await page.screenshot({ path: process.env.CHECKFORM_SCREENSHOT, fullPage: true });
   const row = page.locator("#glossary-table-body tr").first();
   assert.equal(await row.locator("input").first().inputValue(), "account balance", `language=${await page.locator("#glossary-language").inputValue()} row=${await row.innerText()}`);
-  await row.locator("input").nth(1).fill("Saldo");
-  await row.locator("input").nth(1).blur();
+  await row.locator('input[data-language="es"][data-kind="term"]').fill("Saldo");
+  await row.locator('input[data-language="es"][data-kind="term"]').blur();
   await page.click("#check-tab");
   assert.equal(await page.locator(".issue-type", { hasText: "GLOSSARY_TRANSLATION_MISSING" }).count(), 0);
 
@@ -54,7 +54,7 @@ try {
   await page.click("#glossary-tab");
   await page.selectOption("#glossary-language", "es");
   await page.fill("#glossary-search", "account balance");
-  assert.equal(await page.locator("#glossary-table-body tr input").nth(1).inputValue(), "Saldo");
+  assert.equal(await page.locator('#glossary-table-body tr input[data-language="es"][data-kind="term"]').first().inputValue(), "Saldo");
   await page.click("#check-tab");
   await page.fill("#source-text", "Marathonbet");
   await page.fill("#target-text", "marathonbet");

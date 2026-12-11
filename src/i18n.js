@@ -284,6 +284,7 @@ export const ISSUE_CATALOG = Object.freeze([
   { type: "DATE_FORMAT", pool: "Dates & Time", severity: "Minor", en: "Numeric date format does not follow the selected language profile.", ru: "Числовая дата не соответствует формату выбранного языка." },
   { type: "TIME_FORMAT", pool: "Dates & Time", severity: "Minor", en: "A time with a timezone needs a two-digit hour in this language profile.", ru: "Время с указанием часового пояса в этом профиле требует двузначного часа." },
   { type: "DATE_MISMATCH", pool: "Dates & Time", severity: "Major", en: "Source and target contain different calendar dates.", ru: "Календарные даты в оригинале и переводе различаются." },
+  { type: "RELATIVE_DAY_MISMATCH", pool: "Dates & Time", severity: "Major", en: "The converted time falls on a different relative day.", ru: "После пересчёта времени изменился день: проверьте слова «сегодня» и «завтра»." },
   { type: "TIME_MISMATCH", pool: "Dates & Time", severity: "Major", en: "Source and target contain different clock times.", ru: "Время на часах в оригинале и переводе различается." },
   { type: "DATETIME_MISMATCH", pool: "Dates & Time", severity: "Major", en: "Source and target resolve to different moments after timezone normalization.", ru: "После нормализации часовых поясов оригинал и перевод указывают на разные моменты." }
 ]);
@@ -330,6 +331,12 @@ export function catalogEntry(errorType) {
 }
 
 export function issueDescription(locale, issue) {
+  if (issue.relativeDay) {
+    const { expected, actual } = issue.relativeDay;
+    return locale === "ru"
+      ? `После пересчёта времени нужно «${expected}», в переводе указано «${actual}».`
+      : `After converting the time, expected “${expected}”; translation says “${actual}”.`;
+  }
   if (issue.currency) {
     const spacing = issue.currency.space === "nbsp"
       ? (locale === "ru" ? "с неразрывным пробелом" : "with a non-breaking space")

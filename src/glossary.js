@@ -1,6 +1,7 @@
 import { GLOSSARY_DEFAULTS } from "./glossary-data.js";
 import { createIssue, location } from "./domain.js";
 import { CURATED_GLOSSARY_ROOTS, deriveGlossaryRoot, glossaryRootPattern } from "./glossary-roots.js";
+import { maskLinks } from "./text-masking.js";
 
 export const GLOSSARY_LANGUAGES = Object.freeze({
   en: "en-GB", az: "az", da: "da", mn: "mn", "pt-BR": "pt-BR",
@@ -155,7 +156,8 @@ const ACCEPTED_VARIANTS = Object.freeze({
   356: { "es-AR": ["puesto"] },
   376: { "es-AR": ["pozo de premios"] },
   425: { "es-AR": ["liquidarse"] },
-  445: { "es-AR": ["importe"] }
+  445: { "es-AR": ["importe"] },
+  496: { az: ["mərc üçün istifadə edilməlidir"] }
 });
 
 function targetTermMatch(target, entry, language, matchCase) {
@@ -190,6 +192,7 @@ function targetTermMatch(target, entry, language, matchCase) {
 }
 
 function glossarySenseApplies(entry, source, match, targetLanguage) {
+  const before = source.slice(0, match.index ?? 0);
   const after = source.slice((match.index ?? 0) + match[0].length);
   if (entry.id === 285 && /^\s+of\b/iu.test(after)) return false;
   if (entry.id === 190 && /^\s+(?:in|higher\s+on)\b/iu.test(after)) return false;
@@ -199,7 +202,9 @@ function glossarySenseApplies(entry, source, match, targetLanguage) {
   if (entry.id === 353 && targetLanguage === "az" && /\bpromotional\s+period\b|\bpromotion\s+period\b/iu.test(source)) return false;
   if (entry.id === 177 && /\bin the event of\b/iu.test(source)) return false;
   if (entry.id === 356 && /^\s+(?:a|an|any|at least|single|pre-match|live|accumulators?|bets?|wagers?)\b/iu.test(after)) return false;
-  if (entry.id === 334 && !/\bover\s*(?:\d+(?:[.,]\d+)?|\/\s*under)\b/iu.test(source)) return false;
+  if (entry.id === 334 && (/\bturn(?:ed|ing|s)?\s+$/iu.test(before) ||
+      !/\bover\s*(?:\d+(?:[.,]\d+)?|\/\s*under)\b/iu.test(source))) return false;
+  if (entry.id === 500 && !/(?:\bunder\s+\d+(?:[.,]\d+)?\b|\bover\s*\/\s*under\b|\btotal\s+under\b)/iu.test(source)) return false;
   if (entry.id === 392 && /\breserves?\s+the\s+right\b/iu.test(source)) return false;
   if (entry.id === 598 && /\btime\s+frames?\b/iu.test(source)) return false;
   if (entry.id === 130 && /\b(?:will|shall|be|is|are)\s+(?:be\s+)?credited\b/iu.test(source)) return false;
@@ -226,22 +231,15 @@ function glossaryGroups(rows, from, to) {
     needles: [...new Set([group.sourceTerm, ...group.entries.map((entry) => entry.sourceRoot || deriveGlossaryRoot(entry.sourceTerm, from)),
       ...(from === "en-GB" && /[^aeiou]y\b/iu.test(group.sourceTerm) ? [group.sourceTerm.replace(/y\b/iu, "")] : [])]
       .filter(Boolean).map((term) => term.split(/[ \u00a0-]/u)[0].toLocaleLowerCase()))],
-    patterns: [phrasePattern(group.sourceTerm), ...group.entries.map((entry) =>
+    patterns: [phrasePattern(group.sourceTerm),
+      ...(from === "en-GB" && group.sourceTerm.toLocaleLowerCase() === "turn over"
+        ? [/(?<![\p{L}\p{N}])turn(?:ed|ing|s)?\s+over(?![\p{L}\p{N}])/giu] : []),
+      ...group.entries.map((entry) =>
       glossaryRootPattern(entry.sourceRoot === undefined ? deriveGlossaryRoot(entry.sourceTerm, from) : entry.sourceRoot,
         entry.sourceTerm, from)).filter(Boolean)]
   }));
   languages.set(key, prepared);
   return prepared;
-}
-
-function targetAnchor(target, sourcePosition, sourceLength) {
-  if (!target.length) return location(0, 0);
-  const approximate = Math.min(target.length - 1, Math.floor(sourcePosition / Math.max(sourceLength, 1) * target.length));
-  const after = target.slice(approximate).search(/[\p{L}\p{N}]/u);
-  const before = [...target.slice(0, approximate + 1).matchAll(/[\p{L}\p{N}]/gu)].at(-1)?.index;
-  const start = after >= 0 ? approximate + after : before ?? 0;
-  const word = target.slice(start).match(/^[\p{L}\p{N}]+/u)?.[0] ?? target[start];
-  return location(start, start + word.length);
 }
 
 export function checkGlossary(source, target, sourceLanguage, targetLanguage, rows = getGlossaryRows()) {
@@ -250,28 +248,34 @@ export function checkGlossary(source, target, sourceLanguage, targetLanguage, ro
   const to = GLOSSARY_LANGUAGES[targetLanguage];
   const matched = [];
   const occupied = [];
-  const foldedSource = source.toLocaleLowerCase();
+  const sourceProse = maskLinks(source);
+  const targetProse = maskLinks(target);
+  const foldedSource = sourceProse.toLocaleLowerCase();
   for (const group of glossaryGroups(rows, from, to)) {
     if (!group.needles.some((needle) => foldedSource.includes(needle))) continue;
-    const sourceMatches = group.patterns.flatMap((pattern) => [...source.matchAll(pattern)])
+    const sourceMatches = group.patterns.flatMap((pattern) => [...sourceProse.matchAll(pattern)])
       .sort((a, b) => a.index - b.index || b[0].length - a[0].length);
     for (const match of sourceMatches) {
       const start = match.index ?? 0;
       const end = start + match[0].length;
       // The sports noun "set" is unrelated to the phrasal verb "set up".
-      if (group.sourceTerm.toLocaleLowerCase() === "set" && /^\s+up\b/iu.test(source.slice(end))) continue;
+      if (group.sourceTerm.toLocaleLowerCase() === "set" && /^\s+up\b/iu.test(sourceProse.slice(end))) continue;
       if (occupied.some((range) => start < range.end && end > range.start)) continue;
       occupied.push({ start, end });
       const exactEntries = group.entries.filter((entry) => entry.sourceTerm === match[0]);
       const entries = (exactEntries.length ? exactEntries : group.entries)
-        .filter((entry) => entry.targetTerm && glossarySenseApplies(entry, source, match, to));
+        .filter((entry) => entry.targetTerm && glossarySenseApplies(entry, sourceProse, match, to));
       const expectedTerms = [...new Set(entries.map((entry) => entry.targetTerm).filter(Boolean))];
       if (!expectedTerms.length) continue;
-      if (entries.some((entry) => targetTermMatch(target, entry, to, true))) continue;
-      const caseOnlyMatch = entries.map((entry) => targetTermMatch(target, entry, to, false)).find(Boolean);
+      if (entries.some((entry) => targetTermMatch(targetProse, entry, to, true))) continue;
+      const caseOnlyMatch = entries.map((entry) => targetTermMatch(targetProse, entry, to, false)).find(Boolean);
       const enforceCase = Boolean(exactEntries.length) && !entries.some((entry) => entry.id === 6) &&
         (/[\p{Lu}]/u.test(match[0]) || expectedTerms.some((term) => /[\p{Lu}]/u.test(term)));
       if (caseOnlyMatch) {
+        // A capitalized source term can legitimately capitalize an inflected
+        // translation even when the glossary lists its lowercase lemma.
+        if (/^\p{Lu}/u.test(match[0]) && /^\p{Lu}/u.test(caseOnlyMatch[0]) &&
+            expectedTerms.some((term) => /^\p{Ll}/u.test(term))) continue;
         const sentenceStartCapital = /(?:^|[.!?]\s*)$/u.test(target.slice(0, caseOnlyMatch.index).trimEnd()) &&
           /^[\p{Lu}][\p{Ll}]/u.test(caseOnlyMatch[0]) &&
           expectedTerms.some((term) => /^[\p{Ll}]/u.test(term));
@@ -288,7 +292,9 @@ export function checkGlossary(source, target, sourceLanguage, targetLanguage, ro
       matched.push(createIssue({
         error_type: "GLOSSARY_TRANSLATION_MISSING", pool: "Terminology", severity: "Major",
         location_in_source: location(start, end),
-        location_in_target: targetAnchor(target, start, source.length),
+        // There is no reliable target span when the expected term is absent.
+        // Never select an unrelated word based on its approximate position.
+        location_in_target: location(0, 0),
         glossary: { sourceTerm: match[0], expectedTerms, rows: entries.map((entry) => entry.id) },
         explanation: `Glossary term “${match[0]}” has no listed translation in this target passage. Expected: ${expectedTerms.join(" / ")}.`
       }));

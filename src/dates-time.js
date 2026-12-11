@@ -12,7 +12,7 @@ const MONTHS = {
 const MONTH_MAP = Object.fromEntries(Object.entries(MONTHS).flatMap(([language, words]) => words.split(" ").map((word, index) => [`${language}:${word}`, index + 1])));
 const MONTH_WORDS = Object.values(MONTHS).join("|").replaceAll(" ", "|");
 const DATE_RE = new RegExp(`(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})|(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{2,4})|(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:de\\s+)?(${MONTH_WORDS})(?:\\s+(?:de|of))?\\s+(\\d{4})`, "giu");
-const TIME_RE = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?\s*(?:(GMT|UTC|MSK|МСК)(?:\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?)?)?/giu;
+const TIME_RE = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?\s*(?:(?:-[\p{L}]+)\s*)?(?:(GMT|UTC|MSK|МСК)(?:\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?)?)?/giu;
 
 function parseTimezone(zone, sign, hours = "0", minutes = "0") {
   if (!zone) return null;
@@ -129,6 +129,30 @@ function sameMoment(source, target) {
   return source.localKey === target.localKey;
 }
 
+function relativeDayIssue(sourceText, targetText, sourceItem, targetItem) {
+  if (sourceItem.date || targetItem.date || !sourceItem.timezone || !targetItem.timezone) return null;
+  const sourceWord = /\b(today|tomorrow|yesterday)\b/iu.exec(sourceText);
+  if (!sourceWord) return null;
+  const prefixStart = Math.max(0, targetItem.index - 80);
+  const targetWord = [...targetText.slice(prefixStart, targetItem.index)
+    .matchAll(/(?<!\p{L})(bu[\s\u00a0]+gün|sabah|dünən)(?!\p{L})/giu)].at(-1);
+  if (!targetWord) return null;
+  const sourceDay = { today: 0, tomorrow: 1, yesterday: -1 }[sourceWord[1].toLowerCase()];
+  const targetDay = /^(?:bu[\s\u00a0]+gün)$/iu.test(targetWord[0]) ? 0
+    : /^sabah$/iu.test(targetWord[0]) ? 1 : -1;
+  const minuteShift = sourceItem.hour * 60 + sourceItem.minute +
+    targetItem.timezone.offsetMinutes - sourceItem.timezone.offsetMinutes;
+  const expectedDay = sourceDay + Math.floor(minuteShift / 1440);
+  if (expectedDay === targetDay || expectedDay < -1 || expectedDay > 1) return null;
+  const expectedWord = { "-1": "dünən", 0: "bu gün", 1: "sabah" }[expectedDay];
+  const start = prefixStart + targetWord.index;
+  return createIssue({ error_type: "RELATIVE_DAY_MISMATCH", pool: "Dates & Time", severity: "Major",
+    location_in_source: location(sourceItem.index, sourceItem.index + sourceItem.raw.length),
+    location_in_target: location(start, start + targetWord[0].length),
+    relativeDay: { expected: expectedWord, actual: targetWord[0] },
+    explanation: `The converted time falls on ${expectedWord}, but the translation says ${targetWord[0]}.` });
+}
+
 function issueFor(source, target, error_type, explanation, targetLocation = null, timezone = null, date = null) {
   return createIssue({
     error_type, pool: "Dates & Time", severity: ["TIMEZONE_EXTRA", "TIMEZONE_FORMAT"].includes(error_type) ? "Minor" : "Major",
@@ -176,6 +200,8 @@ export function checkDatesAndTime(source, target, { sourceProfile, targetProfile
     if (expected && targetItem.timezone && targetItem.timezone.name !== expected.label)
       return [issueFor(sourceItem, targetItem, "TIMEZONE_LABEL_MISMATCH", `Expected timezone marker ${expectedMarker}; found ${targetItem.zoneRaw}.`, targetItem.timezoneLocation, { expected: expectedMarker, actual: targetItem.zoneRaw }), ...(formatIssue ? [formatIssue] : [])];
     if (targetItem && sameMoment(sourceItem, targetItem)) {
+      const dayIssue = relativeDayIssue(source, target, sourceItem, targetItem);
+      if (dayIssue) return [dayIssue, ...(formatIssue ? [formatIssue] : [])];
       const preferredOffset = targetProfile.preferredTimezoneOffsetMinutes;
       if (!targetTimezoneRule && preferredOffset != null && sourceItem.timezone && targetItem.timezone &&
           sourceItem.timezone.offsetMinutes !== preferredOffset && targetItem.timezone.offsetMinutes !== preferredOffset) {

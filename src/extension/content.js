@@ -24,7 +24,7 @@ const copy = russian ? {
   noLimit: "Без лимита", customLimit: "Свой лимит", chooseRows: "Отметьте нужные строки флажками в Crowdin.",
   tooManyRows: "Выбрано больше двух строк. Оставьте одну или две.", sourceCount: "Оригинал", targetCount: "Перевод",
   combined: "Итого", exceeded: "Лимит превышен", withinLimit: "В пределах лимита", charactersUnit: "симв.",
-  fromSource: "В источнике", applyLimit: "Применить", rowLabel: "строка", focus: "Выделить в переводе", dismiss: "Отклонить", resetDismissed: "Вернуть отклонённые",
+  fromSource: "В источнике", applyLimit: "Применить", rowLabel: "строка", focus: "Выделить в переводе", noExactFragment: "Фрагмент перевода не найден", dismiss: "Отклонить", resetDismissed: "Вернуть отклонённые",
   checkLabels: { glossary: "Глоссарий", dates: "Даты, время и GMT", numbers: "Числа и проценты",
     currencyComparison: "Сравнение валют и сумм", moneyFormat: "Формат сумм в переводе",
     spacing: "Пробелы", punctuation: "Пунктуация и регистр", placeholders: "Плейсхолдеры", other: "Другие правила" }
@@ -38,7 +38,7 @@ const copy = russian ? {
   noLimit: "No limit", customLimit: "Custom limit", chooseRows: "Select the Crowdin strings to count using their checkboxes.",
   tooManyRows: "More than two strings selected. Leave one or two selected.", sourceCount: "Source", targetCount: "Translation",
   combined: "Total", exceeded: "Limit exceeded", withinLimit: "Within limit", charactersUnit: "chars",
-  fromSource: "Source note", applyLimit: "Apply", rowLabel: "string", focus: "Select in translation", dismiss: "Dismiss", resetDismissed: "Restore dismissed",
+  fromSource: "Source note", applyLimit: "Apply", rowLabel: "string", focus: "Select in translation", noExactFragment: "No matching target fragment", dismiss: "Dismiss", resetDismissed: "Restore dismissed",
   checkLabels: { glossary: "Glossary", dates: "Dates, time and GMT", numbers: "Numbers and percentages",
     currencyComparison: "Compare currencies and amounts", moneyFormat: "Target money format",
     spacing: "Spacing", punctuation: "Punctuation and case", placeholders: "Placeholders", other: "Other rules" }
@@ -376,12 +376,14 @@ function start() {
         detail.textContent = issueDescription(uiLocale, issue) || copy.review;
         const excerpt = document.createElement("code");
         const { start, end } = issue.location_in_target;
-        excerpt.textContent = row.targetText.slice(start, end) || row.targetText.slice(0, 80);
+        const hasExactFragment = Number.isInteger(start) && Number.isInteger(end) && end > start;
+        excerpt.textContent = hasExactFragment ? row.targetText.slice(start, end) : copy.noExactFragment;
         const focus = document.createElement("button");
         focus.type = "button";
         focus.className = "cf-focus-finding";
         focus.textContent = copy.focus;
-        focus.addEventListener("click", () => focusFinding(row, issue));
+        focus.disabled = !hasExactFragment;
+        if (hasExactFragment) focus.addEventListener("click", () => focusFinding(row, issue));
         const dismiss = document.createElement("button");
         dismiss.type = "button";
         dismiss.className = "cf-dismiss";

@@ -3,6 +3,7 @@ import { getTimezoneRule } from "./timezone-rules.js";
 import { createIssue, location } from "./domain.js";
 import { getProfile } from "./profiles.js";
 import { checkGlossary } from "./glossary.js";
+import { isLinkOnly, maskLinks } from "./text-masking.js";
 import { pairHeaderBlocks, pairLabeledSegments } from "./segments.js";
 
 const NUMBER_RE = /(?<![\w,])(?<!\d[.,])(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)[Kk]?(?![\w]|[.,](?=\d))/g;
@@ -57,8 +58,10 @@ function normalizeNumber(token, profile) {
 }
 
 function numberTokens(text, profile) {
-  const masked = text
+  const masked = maskLinks(text)
     .replace(TEMPORAL_TOKEN_RE, (token) => " ".repeat(token.length))
+    .replace(/(?:GMT|UTC|MSK|МСК)\s*[+\-−]\s*\d{1,2}(?::?\d{2})?/giu,
+      (token) => " ".repeat(token.length))
     .replace(SCORE_RE, (token) => " ".repeat(token.length))
     // Keep the numeric rank while removing locale-specific ordinal endings.
     .replace(/(\d+)(st|nd|rd|th)\b/giu, (_, digits, suffix) => digits + " ".repeat(suffix.length))
@@ -418,7 +421,10 @@ function addCurrencyChecks(target, targetProfile, issues) {
     const betweenEnd = actualPlacement === "suffix" ? currencyStart : adjacent.index;
     const actualSpace = target.slice(betweenStart, betweenEnd);
     const expectedSpace = rule.space === "nbsp" ? "\u00a0" : rule.space ?? "";
-    if (actualPlacement !== rule.placement || actualSpace !== expectedSpace) {
+    // A non-breaking space satisfies a profile that only specifies "a space".
+    // Profiles explicitly requiring NBSP still keep that stricter rule.
+    const spacingMatches = actualSpace === expectedSpace || rule.space === " " && actualSpace === "\u00a0";
+    if (actualPlacement !== rule.placement || !spacingMatches) {
       const example = rule.placement === "prefix" ? `${currency[0]}${expectedSpace}${adjacent.raw}` : `${adjacent.raw}${expectedSpace}${currency[0]}`;
       issues.push(createIssue({ error_type: "CURRENCY_FORMAT", pool: "Currency", severity: "Minor", location_in_target: location(Math.min(currencyStart, adjacent.index), Math.max(currencyEnd, adjacent.index + adjacent.raw.length)), currency: { expected: example, space: rule.space }, explanation: `Use ${example} (${rule.space === "nbsp" ? "a non-breaking space" : expectedSpace ? "a space" : "no space"} between the amount and currency symbol).` }));
     }
@@ -485,6 +491,7 @@ function addLightChecks(source, target, sourceProfile, targetProfile, issues, ch
 
 export function runRuleEngine({ source, target, sourceLanguage = "en", targetLanguage = "ru", glossaryRows, checkCurrency = true }) {
   if (!source.trim() || !target.trim()) return [];
+  if (isLinkOnly(source) && isLinkOnly(target)) return [];
   const sourceProfile = { ...getProfile(sourceLanguage), language: sourceLanguage.split("-")[0], locale: sourceLanguage };
   const targetProfile = { ...getProfile(targetLanguage), language: targetLanguage.split("-")[0], locale: targetLanguage };
   const timezoneRule = getTimezoneRule(targetLanguage);

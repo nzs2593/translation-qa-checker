@@ -15,7 +15,7 @@
     "File structure"
   ]);
   var SEVERITIES = Object.freeze(["Critical", "Major", "Minor", "Info"]);
-  function createIssue({ error_type, pool, severity = "Minor", location_in_target, location_in_source, explanation, glossary, timezone, format, date, currency }) {
+  function createIssue({ error_type, pool, severity = "Minor", location_in_target, location_in_source, explanation, glossary, timezone, format, date, relativeDay, currency }) {
     if (!error_type || !POOLS.includes(pool) || !SEVERITIES.includes(severity)) {
       throw new Error("Invalid issue contract");
     }
@@ -30,6 +30,7 @@
       ...timezone ? { timezone } : {},
       ...format ? { format } : {},
       ...date ? { date } : {},
+      ...relativeDay ? { relativeDay } : {},
       ...currency ? { currency } : {}
     };
   }
@@ -341,7 +342,7 @@
   var MONTH_MAP = Object.fromEntries(Object.entries(MONTHS).flatMap(([language, words]) => words.split(" ").map((word, index) => [`${language}:${word}`, index + 1])));
   var MONTH_WORDS = Object.values(MONTHS).join("|").replaceAll(" ", "|");
   var DATE_RE = new RegExp(`(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})|(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{2,4})|(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:de\\s+)?(${MONTH_WORDS})(?:\\s+(?:de|of))?\\s+(\\d{4})`, "giu");
-  var TIME_RE = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?\s*(?:(GMT|UTC|MSK|МСК)(?:\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?)?)?/giu;
+  var TIME_RE = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?\s*(?:(?:-[\p{L}]+)\s*)?(?:(GMT|UTC|MSK|МСК)(?:\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?)?)?/giu;
   function parseTimezone(zone, sign, hours = "0", minutes = "0") {
     if (!zone) return null;
     const name = zone.toUpperCase();
@@ -459,6 +460,30 @@
     }
     return source.localKey === target.localKey;
   }
+  function relativeDayIssue(sourceText, targetText, sourceItem, targetItem) {
+    if (sourceItem.date || targetItem.date || !sourceItem.timezone || !targetItem.timezone) return null;
+    const sourceWord = /\b(today|tomorrow|yesterday)\b/iu.exec(sourceText);
+    if (!sourceWord) return null;
+    const prefixStart = Math.max(0, targetItem.index - 80);
+    const targetWord = [...targetText.slice(prefixStart, targetItem.index).matchAll(new RegExp("(?<!\\p{L})(bu[\\s\\u00a0]+g\xFCn|sabah|d\xFCn\u0259n)(?!\\p{L})", "giu"))].at(-1);
+    if (!targetWord) return null;
+    const sourceDay = { today: 0, tomorrow: 1, yesterday: -1 }[sourceWord[1].toLowerCase()];
+    const targetDay = /^(?:bu[\s\u00a0]+gün)$/iu.test(targetWord[0]) ? 0 : /^sabah$/iu.test(targetWord[0]) ? 1 : -1;
+    const minuteShift = sourceItem.hour * 60 + sourceItem.minute + targetItem.timezone.offsetMinutes - sourceItem.timezone.offsetMinutes;
+    const expectedDay = sourceDay + Math.floor(minuteShift / 1440);
+    if (expectedDay === targetDay || expectedDay < -1 || expectedDay > 1) return null;
+    const expectedWord = { "-1": "d\xFCn\u0259n", 0: "bu g\xFCn", 1: "sabah" }[expectedDay];
+    const start2 = prefixStart + targetWord.index;
+    return createIssue({
+      error_type: "RELATIVE_DAY_MISMATCH",
+      pool: "Dates & Time",
+      severity: "Major",
+      location_in_source: location2(sourceItem.index, sourceItem.index + sourceItem.raw.length),
+      location_in_target: location2(start2, start2 + targetWord[0].length),
+      relativeDay: { expected: expectedWord, actual: targetWord[0] },
+      explanation: `The converted time falls on ${expectedWord}, but the translation says ${targetWord[0]}.`
+    });
+  }
   function issueFor(source, target, error_type, explanation, targetLocation = null, timezone = null, date = null) {
     return createIssue({
       error_type,
@@ -504,6 +529,8 @@
       if (expected && targetItem.timezone && targetItem.timezone.name !== expected.label)
         return [issueFor(sourceItem, targetItem, "TIMEZONE_LABEL_MISMATCH", `Expected timezone marker ${expectedMarker}; found ${targetItem.zoneRaw}.`, targetItem.timezoneLocation, { expected: expectedMarker, actual: targetItem.zoneRaw }), ...formatIssue ? [formatIssue] : []];
       if (targetItem && sameMoment(sourceItem, targetItem)) {
+        const dayIssue = relativeDayIssue(source, target, sourceItem, targetItem);
+        if (dayIssue) return [dayIssue, ...formatIssue ? [formatIssue] : []];
         const preferredOffset = targetProfile.preferredTimezoneOffsetMinutes;
         if (!targetTimezoneRule && preferredOffset != null && sourceItem.timezone && targetItem.timezone && sourceItem.timezone.offsetMinutes !== preferredOffset && targetItem.timezone.offsetMinutes !== preferredOffset) {
           return issueFor(sourceItem, targetItem, "TIMEZONE_MISMATCH", "Target time is equivalent, but does not use the selected locale's GMT offset.");
@@ -545,7 +572,7 @@
   // src/glossary-roots.js
   var SUFFIXES = Object.freeze({
     "en-GB": ["s", "es"],
-    az: ["\u0131", "i", "u", "\xFC", "\u0131n", "in", "un", "\xFCn", "a", "\u0259", "da", "d\u0259", "dan", "d\u0259n", "la", "l\u0259", "l\u0131", "li", "lu", "l\xFC", "lar", "l\u0259r", "lar\u0131", "l\u0259ri", "n\u0131n", "nin", "nun", "n\xFCn", "s\u0131", "si", "su", "s\xFC", "ya", "y\u0259", "nda", "nd\u0259", "ndan", "nd\u0259n", "n\u0131", "ni", "nu", "n\xFC", "n\u0131za", "niz\u0259", "\u0131n\u0131za", "iniz\u0259", "una", "\xFCn\u0259", "\u0131m\u0131z", "imiz", "\u0131n\u0131z", "iniz"],
+    az: ["\u0131", "i", "u", "\xFC", "\u0131n", "in", "un", "\xFCn", "a", "\u0259", "da", "d\u0259", "dan", "d\u0259n", "la", "l\u0259", "l\u0131", "li", "lu", "l\xFC", "lar", "l\u0259r", "lar\u0131", "l\u0259ri", "n\u0131n", "nin", "nun", "n\xFCn", "s\u0131", "si", "su", "s\xFC", "ya", "y\u0259", "nda", "nd\u0259", "ndan", "nd\u0259n", "n\u0131", "ni", "nu", "n\xFC", "n\u0131za", "niz\u0259", "\u0131n\u0131za", "iniz\u0259", "una", "\xFCn\u0259", "\u0131m\u0131z", "imiz", "\u0131n\u0131z", "iniz", "unuz", "\xFCn\xFCz"],
     da: ["s", "e", "er", "en", "et", "ene", "erne", "ens", "ets"],
     mn: ["\u044B\u043D", "\u0438\u0439\u043D", "\u044B", "\u0438\u0439", "\u0434", "\u0442", "\u0430\u0430\u0440", "\u044D\u044D\u0440", "\u0430\u0430\u0441", "\u044D\u044D\u0441", "\u0443\u0443\u0434", "\u04AF\u04AF\u0434", "\u0443\u0443\u0434\u044B\u043D", "\u04AF\u04AF\u0434\u0438\u0439\u043D"],
     "pt-BR": ["s", "es"],
@@ -631,6 +658,16 @@
     const maxSuffixes = ["az", "mn", "uz", "uzb"].includes(language) ? 3 : 1;
     const continuation = root === term ? `(?:${suffixes}){0,${maxSuffixes}}` : `(?:${suffixes}){1,${maxSuffixes}}`;
     return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}${continuation}(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
+  }
+
+  // src/text-masking.js
+  var LINK_RE = /(?:https?:\/\/|file:\/\/\/|www\.)[^\s<>"'«»]+/giu;
+  var LINK_ONLY_RE = /^(?:https?:\/\/|file:\/\/\/|www\.)[^\s<>"'«»]+$/iu;
+  function maskLinks(text) {
+    return String(text).replace(LINK_RE, (value) => " ".repeat(value.length));
+  }
+  function isLinkOnly(text) {
+    return LINK_ONLY_RE.test(String(text).trim());
   }
 
   // src/glossary.js
@@ -723,7 +760,8 @@
     356: { "es-AR": ["puesto"] },
     376: { "es-AR": ["pozo de premios"] },
     425: { "es-AR": ["liquidarse"] },
-    445: { "es-AR": ["importe"] }
+    445: { "es-AR": ["importe"] },
+    496: { az: ["m\u0259rc \xFC\xE7\xFCn istifad\u0259 edilm\u0259lidir"] }
   });
   function targetTermMatch(target, entry, language, matchCase) {
     if (entry.id === 104 && language === "az") {
@@ -753,6 +791,7 @@
     return pattern ? [...target.matchAll(pattern)][0] : null;
   }
   function glossarySenseApplies(entry, source, match, targetLanguage) {
+    const before = source.slice(0, match.index ?? 0);
     const after = source.slice((match.index ?? 0) + match[0].length);
     if (entry.id === 285 && /^\s+of\b/iu.test(after)) return false;
     if (entry.id === 190 && /^\s+(?:in|higher\s+on)\b/iu.test(after)) return false;
@@ -762,7 +801,8 @@
     if (entry.id === 353 && targetLanguage === "az" && /\bpromotional\s+period\b|\bpromotion\s+period\b/iu.test(source)) return false;
     if (entry.id === 177 && /\bin the event of\b/iu.test(source)) return false;
     if (entry.id === 356 && /^\s+(?:a|an|any|at least|single|pre-match|live|accumulators?|bets?|wagers?)\b/iu.test(after)) return false;
-    if (entry.id === 334 && !/\bover\s*(?:\d+(?:[.,]\d+)?|\/\s*under)\b/iu.test(source)) return false;
+    if (entry.id === 334 && (/\bturn(?:ed|ing|s)?\s+$/iu.test(before) || !/\bover\s*(?:\d+(?:[.,]\d+)?|\/\s*under)\b/iu.test(source))) return false;
+    if (entry.id === 500 && !/(?:\bunder\s+\d+(?:[.,]\d+)?\b|\bover\s*\/\s*under\b|\btotal\s+under\b)/iu.test(source)) return false;
     if (entry.id === 392 && /\breserves?\s+the\s+right\b/iu.test(source)) return false;
     if (entry.id === 598 && /\btime\s+frames?\b/iu.test(source)) return false;
     if (entry.id === 130 && /\b(?:will|shall|be|is|are)\s+(?:be\s+)?credited\b/iu.test(source)) return false;
@@ -798,23 +838,18 @@
         ...group.entries.map((entry) => entry.sourceRoot || deriveGlossaryRoot(entry.sourceTerm, from)),
         ...from === "en-GB" && /[^aeiou]y\b/iu.test(group.sourceTerm) ? [group.sourceTerm.replace(/y\b/iu, "")] : []
       ].filter(Boolean).map((term) => term.split(/[ \u00a0-]/u)[0].toLocaleLowerCase()))],
-      patterns: [phrasePattern(group.sourceTerm), ...group.entries.map((entry) => glossaryRootPattern(
-        entry.sourceRoot === void 0 ? deriveGlossaryRoot(entry.sourceTerm, from) : entry.sourceRoot,
-        entry.sourceTerm,
-        from
-      )).filter(Boolean)]
+      patterns: [
+        phrasePattern(group.sourceTerm),
+        ...from === "en-GB" && group.sourceTerm.toLocaleLowerCase() === "turn over" ? [/(?<![\p{L}\p{N}])turn(?:ed|ing|s)?\s+over(?![\p{L}\p{N}])/giu] : [],
+        ...group.entries.map((entry) => glossaryRootPattern(
+          entry.sourceRoot === void 0 ? deriveGlossaryRoot(entry.sourceTerm, from) : entry.sourceRoot,
+          entry.sourceTerm,
+          from
+        )).filter(Boolean)
+      ]
     }));
     languages2.set(key, prepared);
     return prepared;
-  }
-  function targetAnchor(target, sourcePosition, sourceLength) {
-    if (!target.length) return location2(0, 0);
-    const approximate = Math.min(target.length - 1, Math.floor(sourcePosition / Math.max(sourceLength, 1) * target.length));
-    const after = target.slice(approximate).search(/[\p{L}\p{N}]/u);
-    const before = [...target.slice(0, approximate + 1).matchAll(/[\p{L}\p{N}]/gu)].at(-1)?.index;
-    const start2 = after >= 0 ? approximate + after : before ?? 0;
-    const word = target.slice(start2).match(/^[\p{L}\p{N}]+/u)?.[0] ?? target[start2];
-    return location2(start2, start2 + word.length);
   }
   function checkGlossary(source, target, sourceLanguage, targetLanguage, rows = getGlossaryRows()) {
     if (sourceLanguage !== glossarySourceLanguage(targetLanguage) || !GLOSSARY_LANGUAGES[targetLanguage]) return [];
@@ -822,24 +857,27 @@
     const to = GLOSSARY_LANGUAGES[targetLanguage];
     const matched = [];
     const occupied = [];
-    const foldedSource = source.toLocaleLowerCase();
+    const sourceProse = maskLinks(source);
+    const targetProse = maskLinks(target);
+    const foldedSource = sourceProse.toLocaleLowerCase();
     for (const group of glossaryGroups(rows, from, to)) {
       if (!group.needles.some((needle) => foldedSource.includes(needle))) continue;
-      const sourceMatches = group.patterns.flatMap((pattern) => [...source.matchAll(pattern)]).sort((a, b) => a.index - b.index || b[0].length - a[0].length);
+      const sourceMatches = group.patterns.flatMap((pattern) => [...sourceProse.matchAll(pattern)]).sort((a, b) => a.index - b.index || b[0].length - a[0].length);
       for (const match of sourceMatches) {
         const start2 = match.index ?? 0;
         const end = start2 + match[0].length;
-        if (group.sourceTerm.toLocaleLowerCase() === "set" && /^\s+up\b/iu.test(source.slice(end))) continue;
+        if (group.sourceTerm.toLocaleLowerCase() === "set" && /^\s+up\b/iu.test(sourceProse.slice(end))) continue;
         if (occupied.some((range) => start2 < range.end && end > range.start)) continue;
         occupied.push({ start: start2, end });
         const exactEntries = group.entries.filter((entry) => entry.sourceTerm === match[0]);
-        const entries = (exactEntries.length ? exactEntries : group.entries).filter((entry) => entry.targetTerm && glossarySenseApplies(entry, source, match, to));
+        const entries = (exactEntries.length ? exactEntries : group.entries).filter((entry) => entry.targetTerm && glossarySenseApplies(entry, sourceProse, match, to));
         const expectedTerms = [...new Set(entries.map((entry) => entry.targetTerm).filter(Boolean))];
         if (!expectedTerms.length) continue;
-        if (entries.some((entry) => targetTermMatch(target, entry, to, true))) continue;
-        const caseOnlyMatch = entries.map((entry) => targetTermMatch(target, entry, to, false)).find(Boolean);
+        if (entries.some((entry) => targetTermMatch(targetProse, entry, to, true))) continue;
+        const caseOnlyMatch = entries.map((entry) => targetTermMatch(targetProse, entry, to, false)).find(Boolean);
         const enforceCase = Boolean(exactEntries.length) && !entries.some((entry) => entry.id === 6) && (/[\p{Lu}]/u.test(match[0]) || expectedTerms.some((term) => /[\p{Lu}]/u.test(term)));
         if (caseOnlyMatch) {
+          if (new RegExp("^\\p{Lu}", "u").test(match[0]) && new RegExp("^\\p{Lu}", "u").test(caseOnlyMatch[0]) && expectedTerms.some((term) => new RegExp("^\\p{Ll}", "u").test(term))) continue;
           const sentenceStartCapital = /(?:^|[.!?]\s*)$/u.test(target.slice(0, caseOnlyMatch.index).trimEnd()) && /^[\p{Lu}][\p{Ll}]/u.test(caseOnlyMatch[0]) && expectedTerms.some((term) => /^[\p{Ll}]/u.test(term));
           if (!enforceCase || sentenceStartCapital) continue;
           matched.push(createIssue({
@@ -858,7 +896,9 @@
           pool: "Terminology",
           severity: "Major",
           location_in_source: location2(start2, end),
-          location_in_target: targetAnchor(target, start2, source.length),
+          // There is no reliable target span when the expected term is absent.
+          // Never select an unrelated word based on its approximate position.
+          location_in_target: location2(0, 0),
           glossary: { sourceTerm: match[0], expectedTerms, rows: entries.map((entry) => entry.id) },
           explanation: `Glossary term \u201C${match[0]}\u201D has no listed translation in this target passage. Expected: ${expectedTerms.join(" / ")}.`
         }));
@@ -969,7 +1009,10 @@
     return compactThousands ? String(Number(normalized) * 1e3) : normalized;
   }
   function numberTokens(text, profile) {
-    const masked = text.replace(TEMPORAL_TOKEN_RE, (token) => " ".repeat(token.length)).replace(SCORE_RE, (token) => " ".repeat(token.length)).replace(/(\d+)(st|nd|rd|th)\b/giu, (_, digits, suffix) => digits + " ".repeat(suffix.length)).replace(/(\d+)(\.(?:er|°)|°)/giu, (_, digits, suffix) => digits + " ".repeat(suffix.length));
+    const masked = maskLinks(text).replace(TEMPORAL_TOKEN_RE, (token) => " ".repeat(token.length)).replace(
+      /(?:GMT|UTC|MSK|МСК)\s*[+\-−]\s*\d{1,2}(?::?\d{2})?/giu,
+      (token) => " ".repeat(token.length)
+    ).replace(SCORE_RE, (token) => " ".repeat(token.length)).replace(/(\d+)(st|nd|rd|th)\b/giu, (_, digits, suffix) => digits + " ".repeat(suffix.length)).replace(/(\d+)(\.(?:er|°)|°)/giu, (_, digits, suffix) => digits + " ".repeat(suffix.length));
     return [...masked.matchAll(NUMBER_RE)].map((match) => ({
       raw: match[0],
       normalized: normalizeNumber(match[0], profile),
@@ -1310,7 +1353,8 @@
       const betweenEnd = actualPlacement === "suffix" ? currencyStart : adjacent.index;
       const actualSpace = target.slice(betweenStart, betweenEnd);
       const expectedSpace = rule.space === "nbsp" ? "\xA0" : rule.space ?? "";
-      if (actualPlacement !== rule.placement || actualSpace !== expectedSpace) {
+      const spacingMatches = actualSpace === expectedSpace || rule.space === " " && actualSpace === "\xA0";
+      if (actualPlacement !== rule.placement || !spacingMatches) {
         const example = rule.placement === "prefix" ? `${currency[0]}${expectedSpace}${adjacent.raw}` : `${adjacent.raw}${expectedSpace}${currency[0]}`;
         issues.push(createIssue({ error_type: "CURRENCY_FORMAT", pool: "Currency", severity: "Minor", location_in_target: location2(Math.min(currencyStart, adjacent.index), Math.max(currencyEnd, adjacent.index + adjacent.raw.length)), currency: { expected: example, space: rule.space }, explanation: `Use ${example} (${rule.space === "nbsp" ? "a non-breaking space" : expectedSpace ? "a space" : "no space"} between the amount and currency symbol).` }));
       }
@@ -1370,6 +1414,7 @@
   }
   function runRuleEngine({ source, target, sourceLanguage = "en", targetLanguage = "ru", glossaryRows, checkCurrency = true }) {
     if (!source.trim() || !target.trim()) return [];
+    if (isLinkOnly(source) && isLinkOnly(target)) return [];
     const sourceProfile = { ...getProfile(sourceLanguage), language: sourceLanguage.split("-")[0], locale: sourceLanguage };
     const targetProfile = { ...getProfile(targetLanguage), language: targetLanguage.split("-")[0], locale: targetLanguage };
     const timezoneRule = getTimezoneRule(targetLanguage);
@@ -1453,6 +1498,7 @@
     { type: "DATE_FORMAT", pool: "Dates & Time", severity: "Minor", en: "Numeric date format does not follow the selected language profile.", ru: "\u0427\u0438\u0441\u043B\u043E\u0432\u0430\u044F \u0434\u0430\u0442\u0430 \u043D\u0435 \u0441\u043E\u043E\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u0444\u043E\u0440\u043C\u0430\u0442\u0443 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u044F\u0437\u044B\u043A\u0430." },
     { type: "TIME_FORMAT", pool: "Dates & Time", severity: "Minor", en: "A time with a timezone needs a two-digit hour in this language profile.", ru: "\u0412\u0440\u0435\u043C\u044F \u0441 \u0443\u043A\u0430\u0437\u0430\u043D\u0438\u0435\u043C \u0447\u0430\u0441\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u044F\u0441\u0430 \u0432 \u044D\u0442\u043E\u043C \u043F\u0440\u043E\u0444\u0438\u043B\u0435 \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u0434\u0432\u0443\u0437\u043D\u0430\u0447\u043D\u043E\u0433\u043E \u0447\u0430\u0441\u0430." },
     { type: "DATE_MISMATCH", pool: "Dates & Time", severity: "Major", en: "Source and target contain different calendar dates.", ru: "\u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0435 \u0434\u0430\u0442\u044B \u0432 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u0435 \u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0435 \u0440\u0430\u0437\u043B\u0438\u0447\u0430\u044E\u0442\u0441\u044F." },
+    { type: "RELATIVE_DAY_MISMATCH", pool: "Dates & Time", severity: "Major", en: "The converted time falls on a different relative day.", ru: "\u041F\u043E\u0441\u043B\u0435 \u043F\u0435\u0440\u0435\u0441\u0447\u0451\u0442\u0430 \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F \u0434\u0435\u043D\u044C: \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0441\u043B\u043E\u0432\u0430 \xAB\u0441\u0435\u0433\u043E\u0434\u043D\u044F\xBB \u0438 \xAB\u0437\u0430\u0432\u0442\u0440\u0430\xBB." },
     { type: "TIME_MISMATCH", pool: "Dates & Time", severity: "Major", en: "Source and target contain different clock times.", ru: "\u0412\u0440\u0435\u043C\u044F \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u0432 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u0435 \u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0435 \u0440\u0430\u0437\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F." },
     { type: "DATETIME_MISMATCH", pool: "Dates & Time", severity: "Major", en: "Source and target resolve to different moments after timezone normalization.", ru: "\u041F\u043E\u0441\u043B\u0435 \u043D\u043E\u0440\u043C\u0430\u043B\u0438\u0437\u0430\u0446\u0438\u0438 \u0447\u0430\u0441\u043E\u0432\u044B\u0445 \u043F\u043E\u044F\u0441\u043E\u0432 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B \u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u044E\u0442 \u043D\u0430 \u0440\u0430\u0437\u043D\u044B\u0435 \u043C\u043E\u043C\u0435\u043D\u0442\u044B." }
   ]);
@@ -1467,6 +1513,10 @@
     return ISSUE_CATALOG.find((entry) => entry.type === errorType);
   }
   function issueDescription(locale, issue) {
+    if (issue.relativeDay) {
+      const { expected, actual } = issue.relativeDay;
+      return locale === "ru" ? `\u041F\u043E\u0441\u043B\u0435 \u043F\u0435\u0440\u0435\u0441\u0447\u0451\u0442\u0430 \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u043D\u0443\u0436\u043D\u043E \xAB${expected}\xBB, \u0432 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u043E \xAB${actual}\xBB.` : `After converting the time, expected \u201C${expected}\u201D; translation says \u201C${actual}\u201D.`;
+    }
     if (issue.currency) {
       const spacing = issue.currency.space === "nbsp" ? locale === "ru" ? "\u0441 \u043D\u0435\u0440\u0430\u0437\u0440\u044B\u0432\u043D\u044B\u043C \u043F\u0440\u043E\u0431\u0435\u043B\u043E\u043C" : "with a non-breaking space" : issue.currency.space ? locale === "ru" ? "\u0441 \u043F\u0440\u043E\u0431\u0435\u043B\u043E\u043C" : "with a space" : locale === "ru" ? "\u0431\u0435\u0437 \u043F\u0440\u043E\u0431\u0435\u043B\u0430" : "without a space";
       return locale === "ru" ? `\u041F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C: \xAB${issue.currency.expected}\xBB ${spacing}.` : `Use \u201C${issue.currency.expected}\u201D ${spacing}.`;
@@ -1699,6 +1749,7 @@
     applyLimit: "\u041F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C",
     rowLabel: "\u0441\u0442\u0440\u043E\u043A\u0430",
     focus: "\u0412\u044B\u0434\u0435\u043B\u0438\u0442\u044C \u0432 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0435",
+    noExactFragment: "\u0424\u0440\u0430\u0433\u043C\u0435\u043D\u0442 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D",
     dismiss: "\u041E\u0442\u043A\u043B\u043E\u043D\u0438\u0442\u044C",
     resetDismissed: "\u0412\u0435\u0440\u043D\u0443\u0442\u044C \u043E\u0442\u043A\u043B\u043E\u043D\u0451\u043D\u043D\u044B\u0435",
     checkLabels: {
@@ -1748,6 +1799,7 @@
     applyLimit: "Apply",
     rowLabel: "string",
     focus: "Select in translation",
+    noExactFragment: "No matching target fragment",
     dismiss: "Dismiss",
     resetDismissed: "Restore dismissed",
     checkLabels: {
@@ -2131,12 +2183,14 @@
           detail.textContent = issueDescription(uiLocale, issue) || copy.review;
           const excerpt = document.createElement("code");
           const { start: start2, end } = issue.location_in_target;
-          excerpt.textContent = row.targetText.slice(start2, end) || row.targetText.slice(0, 80);
+          const hasExactFragment = Number.isInteger(start2) && Number.isInteger(end) && end > start2;
+          excerpt.textContent = hasExactFragment ? row.targetText.slice(start2, end) : copy.noExactFragment;
           const focus = document.createElement("button");
           focus.type = "button";
           focus.className = "cf-focus-finding";
           focus.textContent = copy.focus;
-          focus.addEventListener("click", () => focusFinding(row, issue));
+          focus.disabled = !hasExactFragment;
+          if (hasExactFragment) focus.addEventListener("click", () => focusFinding(row, issue));
           const dismiss = document.createElement("button");
           dismiss.type = "button";
           dismiss.className = "cf-dismiss";

@@ -2,7 +2,7 @@
 // is only generated for lowercase words; names, abbreviations and codes stay exact.
 const SUFFIXES = Object.freeze({
   "en-GB": ["s", "es"],
-  az: ["ı", "i", "u", "ü", "ın", "in", "un", "ün", "a", "ə", "da", "də", "dan", "dən", "la", "lə", "lı", "li", "lu", "lü", "lar", "lər", "ları", "ləri", "nın", "nin", "nun", "nün", "sı", "si", "su", "sü", "ya", "yə", "nda", "ndə", "ndan", "ndən", "nı", "ni", "nu", "nü", "nıza", "nizə", "ınıza", "inizə", "una", "ünə", "ımız", "imiz", "ınız", "iniz"],
+  az: ["ı", "i", "u", "ü", "ın", "in", "un", "ün", "a", "ə", "da", "də", "dan", "dən", "la", "lə", "lı", "li", "lu", "lü", "lar", "lər", "ları", "ləri", "nın", "nin", "nun", "nün", "sı", "si", "su", "sü", "ya", "yə", "nda", "ndə", "ndan", "ndən", "nı", "ni", "nu", "nü", "nıza", "nizə", "ınıza", "inizə", "una", "ünə", "ımız", "imiz", "ınız", "iniz", "unuz", "ünüz"],
   da: ["s", "e", "er", "en", "et", "ene", "erne", "ens", "ets"],
   mn: ["ын", "ийн", "ы", "ий", "д", "т", "аар", "ээр", "аас", "ээс", "ууд", "үүд", "уудын", "үүдийн"],
   "pt-BR": ["s", "es"],
