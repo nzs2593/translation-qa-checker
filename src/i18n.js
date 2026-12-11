@@ -333,6 +333,9 @@ export function catalogEntry(errorType) {
 export function issueDescription(locale, issue) {
   if (issue.relativeDay) {
     const { expected, actual } = issue.relativeDay;
+    if (!actual) return locale === "ru"
+      ? `После пересчёта времени наступает «${expected}», но день в переводе не указан.`
+      : `After converting the time, the day is “${expected}”, but the translation does not state it.`;
     return locale === "ru"
       ? `После пересчёта времени нужно «${expected}», в переводе указано «${actual}».`
       : `After converting the time, expected “${expected}”; translation says “${actual}”.`;

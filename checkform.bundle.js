@@ -463,28 +463,31 @@
     }
     return source.localKey === target.localKey;
   }
-  function relativeDayIssue(sourceText2, targetText2, sourceItem, targetItem) {
+  function relativeDayIssue(sourceText2, targetText2, sourceItem, targetItem, targetLanguage2) {
     if (sourceItem.date || targetItem.date || !sourceItem.timezone || !targetItem.timezone) return null;
     const sourceWord = /\b(today|tomorrow|yesterday)\b/iu.exec(sourceText2);
     if (!sourceWord) return null;
+    const dayPattern = targetLanguage2 === "az" ? /(?<!\p{L})(bu[\s\u00a0]+gün|sabah|dünən)(?!\p{L})/giu : targetLanguage2 === "uz" ? /(?<!\p{L})(bugun|ertaga|kecha)(?!\p{L})/giu : null;
+    if (!dayPattern) return null;
     const prefixStart = Math.max(0, targetItem.index - 80);
-    const targetWord = [...targetText2.slice(prefixStart, targetItem.index).matchAll(/(?<!\p{L})(bu[\s\u00a0]+gün|sabah|dünən)(?!\p{L})/giu)].at(-1);
-    if (!targetWord) return null;
+    const nearby = targetText2.slice(prefixStart, targetItem.index + targetItem.raw.length + 30);
+    const targetWord = [...nearby.matchAll(dayPattern)].at(-1);
     const sourceDay = { today: 0, tomorrow: 1, yesterday: -1 }[sourceWord[1].toLowerCase()];
-    const targetDay = /^(?:bu[\s\u00a0]+gün)$/iu.test(targetWord[0]) ? 0 : /^sabah$/iu.test(targetWord[0]) ? 1 : -1;
+    const targetDay = !targetWord ? null : /^(?:bu[\s\u00a0]+gün|bugun)$/iu.test(targetWord[0]) ? 0 : /^(?:sabah|ertaga)$/iu.test(targetWord[0]) ? 1 : -1;
     const minuteShift = sourceItem.hour * 60 + sourceItem.minute + targetItem.timezone.offsetMinutes - sourceItem.timezone.offsetMinutes;
     const expectedDay = sourceDay + Math.floor(minuteShift / 1440);
-    if (expectedDay === targetDay || expectedDay < -1 || expectedDay > 1) return null;
-    const expectedWord = { "-1": "d\xFCn\u0259n", 0: "bu g\xFCn", 1: "sabah" }[expectedDay];
-    const start = prefixStart + targetWord.index;
+    if (expectedDay === targetDay || expectedDay < -1 || expectedDay > 1 || targetDay === null && expectedDay === sourceDay) return null;
+    const expectedWord = targetLanguage2 === "uz" ? { "-1": "kecha", 0: "bugun", 1: "ertaga" }[expectedDay] : { "-1": "d\xFCn\u0259n", 0: "bu g\xFCn", 1: "sabah" }[expectedDay];
+    const start = targetWord ? prefixStart + targetWord.index : targetItem.index;
+    const actual = targetWord?.[0] ?? null;
     return createIssue({
       error_type: "RELATIVE_DAY_MISMATCH",
       pool: "Dates & Time",
       severity: "Major",
       location_in_source: location2(sourceItem.index, sourceItem.index + sourceItem.raw.length),
-      location_in_target: location2(start, start + targetWord[0].length),
-      relativeDay: { expected: expectedWord, actual: targetWord[0] },
-      explanation: `The converted time falls on ${expectedWord}, but the translation says ${targetWord[0]}.`
+      location_in_target: location2(start, start + (actual?.length ?? targetItem.raw.length)),
+      relativeDay: { expected: expectedWord, actual },
+      explanation: actual ? `The converted time falls on ${expectedWord}, but the translation says ${actual}.` : `The converted time falls on ${expectedWord}, but the translation does not specify the new day.`
     });
   }
   function issueFor(source, target, error_type, explanation, targetLocation = null, timezone = null, date = null) {
@@ -532,7 +535,7 @@
       if (expected && targetItem.timezone && targetItem.timezone.name !== expected.label)
         return [issueFor(sourceItem, targetItem, "TIMEZONE_LABEL_MISMATCH", `Expected timezone marker ${expectedMarker}; found ${targetItem.zoneRaw}.`, targetItem.timezoneLocation, { expected: expectedMarker, actual: targetItem.zoneRaw }), ...formatIssue ? [formatIssue] : []];
       if (targetItem && sameMoment(sourceItem, targetItem)) {
-        const dayIssue = relativeDayIssue(source, target, sourceItem, targetItem);
+        const dayIssue = relativeDayIssue(source, target, sourceItem, targetItem, targetProfile.language);
         if (dayIssue) return [dayIssue, ...formatIssue ? [formatIssue] : []];
         const preferredOffset = targetProfile.preferredTimezoneOffsetMinutes;
         if (!targetTimezoneRule && preferredOffset != null && sourceItem.timezone && targetItem.timezone && sourceItem.timezone.offsetMinutes !== preferredOffset && targetItem.timezone.offsetMinutes !== preferredOffset) {
@@ -583,7 +586,7 @@
     es: ["s", "es"],
     "es-AR": ["s", "es"],
     uk: ["\u0430", "\u044F", "\u0438", "\u0456", "\u0457", "\u0435", "\u043E", "\u0443", "\u044E", "\u0439", "\u044C", "\u0435\u0446\u044C", "\u0446\u044F", "\u0446\u044E", "\u0446\u0435\u043C", "\u0446\u0456\u0432", "\u0446\u044F\u043C", "\u0446\u044F\u043C\u0438", "\u0446\u044F\u0445", "\u043E\u044E", "\u0435\u044E", "\u043E\u043C", "\u0435\u043C", "\u0456\u0432", "\u0430\u043C", "\u044F\u043C", "\u0430\u0445", "\u044F\u0445", "\u0430\u043C\u0438", "\u044F\u043C\u0438", "\u043E\u0433\u043E", "\u043E\u043C\u0443", "\u0438\u043C", "\u0438\u0445", "\u0438\u043C\u0438", "\u0438\u0439", "\u0456\u0439", "\u043E\u0457", "\u0456\u0448\u0435", "\u0442\u0438", "\u0454", "\u044E\u0442\u044C"],
-    uz: ["lar", "ning", "ga", "da", "dan", "ni", "larining", "larga", "larda", "lardan", "si", "i", "li", "siz"],
+    uz: ["lar", "ning", "ga", "da", "dan", "ni", "larining", "larga", "larda", "lardan", "si", "i", "li", "siz", "ingiz", "imiz", "lari", "ingizga", "imizga", "ida", "idan"],
     uzb: ["\u043B\u0430\u0440", "\u043D\u0438\u043D\u0433", "\u0433\u0430", "\u0434\u0430", "\u0434\u0430\u043D", "\u043D\u0438", "\u043B\u0430\u0440\u043D\u0438\u043D\u0433", "\u043B\u0430\u0440\u0433\u0430", "\u043B\u0430\u0440\u0434\u0430", "\u043B\u0430\u0440\u0434\u0430\u043D", "\u0441\u0438", "\u0438", "\u043B\u0438", "\u0441\u0438\u0437"]
   });
   var LOWERCASE_PHRASE = /^[\p{Ll}]+(?:[ \u00a0-][\p{Ll}]+){0,3}$/u;
@@ -806,24 +809,42 @@
     return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
   }
   var ACCEPTED_VARIANTS = Object.freeze({
-    110: { az: ["klikl\u0259yin"] },
+    110: { az: ["klikl\u0259yin"], uz: ["bosing", "bosgan"] },
+    204: { uz: ["mablag'lar", "mablag'larni"] },
+    269: { uz: ["joy"] },
+    498: { uz: ["qayta qozonish sharti"] },
+    518: { uz: ["bekor qilinadi", "bekor qilinishi"] },
+    538: { uz: ["mablag'larni yechib olsangiz"] },
+    539: { az: ["pul \xE7\u0131xar\u0131lmas\u0131"], uz: ["yechib olish"] },
     487: { az: ["tranzaksiya"] },
-    539: { az: ["pul \xE7\u0131xar\u0131lmas\u0131"] },
     199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
     318: { "es-AR": ["cantidad"] },
     356: { "es-AR": ["puesto"] },
     376: { "es-AR": ["pozo de premios"] },
     425: { "es-AR": ["liquidarse"] },
     445: { "es-AR": ["importe"] },
-    496: { az: ["m\u0259rc \xFC\xE7\xFCn istifad\u0259 edilm\u0259lidir"] }
+    496: { az: ["m\u0259rc \xFC\xE7\xFCn istifad\u0259 edilm\u0259lidir"], uz: ["qayta qozonilishi kerak"] }
   });
+  var DEFAULT_TERMS_BY_ID = new Map(GLOSSARY_DEFAULTS.map((row) => [row.id, row.terms]));
   function targetTermMatch(target, entry, language, matchCase) {
-    if (entry.id === 104 && language === "az") {
+    const usesDefaultTerm = DEFAULT_TERMS_BY_ID.get(entry.id)?.[language] === entry.targetTerm;
+    if (usesDefaultTerm && entry.id === 104 && language === "az") {
       const form = /(?<![\p{L}\p{N}])Kazino(?:-?(?:da|də|dan|dən|ya|yə|nun|nu|nı))?(?![\p{L}\p{N}])/u;
       const inflected = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
       if (inflected) return inflected;
     }
-    for (const variant of ACCEPTED_VARIANTS[entry.id]?.[language] ?? []) {
+    if (usesDefaultTerm && language === "uz" && [87, 104, 279].includes(entry.id)) {
+      const root2 = { 87: "Bonus balans", 104: "Kazino", 279: "Sodiqlik dastur" }[entry.id];
+      const inflected = glossaryRootPattern(root2, entry.targetTerm, language, matchCase);
+      const found = inflected ? [...target.matchAll(inflected)][0] : null;
+      if (found) return found;
+    }
+    if (usesDefaultTerm && language === "uz" && entry.id === 269) {
+      const form = glossaryRootPattern("joy", "joy", language, matchCase);
+      const found = form ? [...target.matchAll(form)][0] : null;
+      if (found) return found;
+    }
+    for (const variant of usesDefaultTerm ? ACCEPTED_VARIANTS[entry.id]?.[language] ?? [] : []) {
       const exact2 = [...target.matchAll(phrasePattern(variant, matchCase))][0];
       if (exact2) return exact2;
       const root2 = deriveGlossaryRoot(variant, language);
@@ -852,11 +873,15 @@
     if (entry.id === 382 && /^\s+bets?\b/iu.test(after)) return false;
     if (entry.id === 172 && !/\b(curling|bowls)\b/iu.test(source)) return false;
     if (entry.id === 406 && !/\b(cricket|baseball|innings|batsman|bowler)\b/iu.test(source)) return false;
-    if (entry.id === 353 && targetLanguage2 === "az" && /\bpromotional\s+period\b|\bpromotion\s+period\b/iu.test(source)) return false;
+    if (entry.id === 353 && targetLanguage2 === "az" && !/\b(?:hockey|[123](?:st|nd|rd)\s+period)\b/iu.test(source)) return false;
+    if (entry.id === 353 && ["uz", "uzb"].includes(targetLanguage2) && !/\b(?:ball hockey|beach soccer|floorball|ice hockey|[123](?:st|nd|rd)\s+period)\b/iu.test(source)) return false;
+    if (entry.id === 210 && ["uz", "uzb"].includes(targetLanguage2) && !/\btoto\b/iu.test(source)) return false;
+    if (entry.id === 48 && /\bstraight\s+away\b/iu.test(source)) return false;
     if (entry.id === 177 && /\bin the event of\b/iu.test(source)) return false;
     if (entry.id === 356 && /^\s+(?:a|an|any|at least|single|pre-match|live|accumulators?|bets?|wagers?)\b/iu.test(after)) return false;
     if (entry.id === 334 && (/\bturn(?:ed|ing|s)?\s+$/iu.test(before) || !/\bover\s*(?:\d+(?:[.,]\d+)?|\/\s*under)\b/iu.test(source))) return false;
     if (entry.id === 500 && !/(?:\bunder\s+\d+(?:[.,]\d+)?\b|\bover\s*\/\s*under\b|\btotal\s+under\b)/iu.test(source)) return false;
+    if (entry.id === 521 && ["ru", "es", "es-AR", "uz", "uzb"].includes(targetLanguage2) && (/^wagers$/iu.test(match[0]) || /\b(?:a|the|void)\s+$/iu.test(before))) return false;
     if (entry.id === 392 && /\breserves?\s+the\s+right\b/iu.test(source)) return false;
     if (entry.id === 598 && /\btime\s+frames?\b/iu.test(source)) return false;
     if (entry.id === 130 && /\b(?:will|shall|be|is|are)\s+(?:be\s+)?credited\b/iu.test(source)) return false;
@@ -1969,6 +1994,7 @@
   function issueDescription(locale, issue) {
     if (issue.relativeDay) {
       const { expected, actual } = issue.relativeDay;
+      if (!actual) return locale === "ru" ? `\u041F\u043E\u0441\u043B\u0435 \u043F\u0435\u0440\u0435\u0441\u0447\u0451\u0442\u0430 \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u043D\u0430\u0441\u0442\u0443\u043F\u0430\u0435\u0442 \xAB${expected}\xBB, \u043D\u043E \u0434\u0435\u043D\u044C \u0432 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0435 \u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D.` : `After converting the time, the day is \u201C${expected}\u201D, but the translation does not state it.`;
       return locale === "ru" ? `\u041F\u043E\u0441\u043B\u0435 \u043F\u0435\u0440\u0435\u0441\u0447\u0451\u0442\u0430 \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u043D\u0443\u0436\u043D\u043E \xAB${expected}\xBB, \u0432 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u043E \xAB${actual}\xBB.` : `After converting the time, expected \u201C${expected}\u201D; translation says \u201C${actual}\u201D.`;
     }
     if (issue.currency) {

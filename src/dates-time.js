@@ -129,28 +129,35 @@ function sameMoment(source, target) {
   return source.localKey === target.localKey;
 }
 
-function relativeDayIssue(sourceText, targetText, sourceItem, targetItem) {
+function relativeDayIssue(sourceText, targetText, sourceItem, targetItem, targetLanguage) {
   if (sourceItem.date || targetItem.date || !sourceItem.timezone || !targetItem.timezone) return null;
   const sourceWord = /\b(today|tomorrow|yesterday)\b/iu.exec(sourceText);
   if (!sourceWord) return null;
+  const dayPattern = targetLanguage === "az" ? /(?<!\p{L})(bu[\s\u00a0]+gün|sabah|dünən)(?!\p{L})/giu
+    : targetLanguage === "uz" ? /(?<!\p{L})(bugun|ertaga|kecha)(?!\p{L})/giu : null;
+  if (!dayPattern) return null;
   const prefixStart = Math.max(0, targetItem.index - 80);
-  const targetWord = [...targetText.slice(prefixStart, targetItem.index)
-    .matchAll(/(?<!\p{L})(bu[\s\u00a0]+gün|sabah|dünən)(?!\p{L})/giu)].at(-1);
-  if (!targetWord) return null;
+  const nearby = targetText.slice(prefixStart, targetItem.index + targetItem.raw.length + 30);
+  const targetWord = [...nearby.matchAll(dayPattern)].at(-1);
   const sourceDay = { today: 0, tomorrow: 1, yesterday: -1 }[sourceWord[1].toLowerCase()];
-  const targetDay = /^(?:bu[\s\u00a0]+gün)$/iu.test(targetWord[0]) ? 0
-    : /^sabah$/iu.test(targetWord[0]) ? 1 : -1;
+  const targetDay = !targetWord ? null : /^(?:bu[\s\u00a0]+gün|bugun)$/iu.test(targetWord[0]) ? 0
+    : /^(?:sabah|ertaga)$/iu.test(targetWord[0]) ? 1 : -1;
   const minuteShift = sourceItem.hour * 60 + sourceItem.minute +
     targetItem.timezone.offsetMinutes - sourceItem.timezone.offsetMinutes;
   const expectedDay = sourceDay + Math.floor(minuteShift / 1440);
-  if (expectedDay === targetDay || expectedDay < -1 || expectedDay > 1) return null;
-  const expectedWord = { "-1": "dünən", 0: "bu gün", 1: "sabah" }[expectedDay];
-  const start = prefixStart + targetWord.index;
+  if (expectedDay === targetDay || expectedDay < -1 || expectedDay > 1 ||
+      targetDay === null && expectedDay === sourceDay) return null;
+  const expectedWord = targetLanguage === "uz"
+    ? { "-1": "kecha", 0: "bugun", 1: "ertaga" }[expectedDay]
+    : { "-1": "dünən", 0: "bu gün", 1: "sabah" }[expectedDay];
+  const start = targetWord ? prefixStart + targetWord.index : targetItem.index;
+  const actual = targetWord?.[0] ?? null;
   return createIssue({ error_type: "RELATIVE_DAY_MISMATCH", pool: "Dates & Time", severity: "Major",
     location_in_source: location(sourceItem.index, sourceItem.index + sourceItem.raw.length),
-    location_in_target: location(start, start + targetWord[0].length),
-    relativeDay: { expected: expectedWord, actual: targetWord[0] },
-    explanation: `The converted time falls on ${expectedWord}, but the translation says ${targetWord[0]}.` });
+    location_in_target: location(start, start + (actual?.length ?? targetItem.raw.length)),
+    relativeDay: { expected: expectedWord, actual },
+    explanation: actual ? `The converted time falls on ${expectedWord}, but the translation says ${actual}.`
+      : `The converted time falls on ${expectedWord}, but the translation does not specify the new day.` });
 }
 
 function issueFor(source, target, error_type, explanation, targetLocation = null, timezone = null, date = null) {
@@ -200,7 +207,7 @@ export function checkDatesAndTime(source, target, { sourceProfile, targetProfile
     if (expected && targetItem.timezone && targetItem.timezone.name !== expected.label)
       return [issueFor(sourceItem, targetItem, "TIMEZONE_LABEL_MISMATCH", `Expected timezone marker ${expectedMarker}; found ${targetItem.zoneRaw}.`, targetItem.timezoneLocation, { expected: expectedMarker, actual: targetItem.zoneRaw }), ...(formatIssue ? [formatIssue] : [])];
     if (targetItem && sameMoment(sourceItem, targetItem)) {
-      const dayIssue = relativeDayIssue(source, target, sourceItem, targetItem);
+      const dayIssue = relativeDayIssue(source, target, sourceItem, targetItem, targetProfile.language);
       if (dayIssue) return [dayIssue, ...(formatIssue ? [formatIssue] : [])];
       const preferredOffset = targetProfile.preferredTimezoneOffsetMinutes;
       if (!targetTimezoneRule && preferredOffset != null && sourceItem.timezone && targetItem.timezone &&

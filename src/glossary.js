@@ -148,27 +148,47 @@ function phrasePattern(term, matchCase = false) {
 // Attested alternatives in approved translations. Keep the workbook term as
 // the primary display value, but do not flag an accepted full form as missing.
 const ACCEPTED_VARIANTS = Object.freeze({
-  110: { az: ["klikləyin"] },
+  110: { az: ["klikləyin"], uz: ["bosing", "bosgan"] },
+  204: { uz: ["mablag'lar", "mablag'larni"] },
+  269: { uz: ["joy"] },
+  498: { uz: ["qayta qozonish sharti"] },
+  518: { uz: ["bekor qilinadi", "bekor qilinishi"] },
+  538: { uz: ["mablag'larni yechib olsangiz"] },
+  539: { az: ["pul çıxarılması"], uz: ["yechib olish"] },
   487: { az: ["tranzaksiya"] },
-  539: { az: ["pul çıxarılması"] },
   199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
   318: { "es-AR": ["cantidad"] },
   356: { "es-AR": ["puesto"] },
   376: { "es-AR": ["pozo de premios"] },
   425: { "es-AR": ["liquidarse"] },
   445: { "es-AR": ["importe"] },
-  496: { az: ["mərc üçün istifadə edilməlidir"] }
+  496: { az: ["mərc üçün istifadə edilməlidir"], uz: ["qayta qozonilishi kerak"] }
 });
+const DEFAULT_TERMS_BY_ID = new Map(GLOSSARY_DEFAULTS.map((row) => [row.id, row.terms]));
 
 function targetTermMatch(target, entry, language, matchCase) {
+  // A published replacement must supersede the alternatives curated for the
+  // original workbook entry; otherwise a removed translation could still pass.
+  const usesDefaultTerm = DEFAULT_TERMS_BY_ID.get(entry.id)?.[language] === entry.targetTerm;
   // Azerbaijani case suffixes attach to proper terms: Kazino → Kazinoda.
   // The glossary intentionally leaves the root blank for this capitalized name.
-  if (entry.id === 104 && language === "az") {
+  if (usesDefaultTerm && entry.id === 104 && language === "az") {
     const form = /(?<![\p{L}\p{N}])Kazino(?:-?(?:da|də|dan|dən|ya|yə|nun|nu|nı))?(?![\p{L}\p{N}])/u;
     const inflected = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
     if (inflected) return inflected;
   }
-  for (const variant of ACCEPTED_VARIANTS[entry.id]?.[language] ?? []) {
+  if (usesDefaultTerm && language === "uz" && [87, 104, 279].includes(entry.id)) {
+    const root = { 87: "Bonus balans", 104: "Kazino", 279: "Sodiqlik dastur" }[entry.id];
+    const inflected = glossaryRootPattern(root, entry.targetTerm, language, matchCase);
+    const found = inflected ? [...target.matchAll(inflected)][0] : null;
+    if (found) return found;
+  }
+  if (usesDefaultTerm && language === "uz" && entry.id === 269) {
+    const form = glossaryRootPattern("joy", "joy", language, matchCase);
+    const found = form ? [...target.matchAll(form)][0] : null;
+    if (found) return found;
+  }
+  for (const variant of usesDefaultTerm ? ACCEPTED_VARIANTS[entry.id]?.[language] ?? [] : []) {
     const exact = [...target.matchAll(phrasePattern(variant, matchCase))][0];
     if (exact) return exact;
     const root = deriveGlossaryRoot(variant, language);
@@ -199,12 +219,18 @@ function glossarySenseApplies(entry, source, match, targetLanguage) {
   if (entry.id === 382 && /^\s+bets?\b/iu.test(after)) return false;
   if (entry.id === 172 && !/\b(curling|bowls)\b/iu.test(source)) return false;
   if (entry.id === 406 && !/\b(cricket|baseball|innings|batsman|bowler)\b/iu.test(source)) return false;
-  if (entry.id === 353 && targetLanguage === "az" && /\bpromotional\s+period\b|\bpromotion\s+period\b/iu.test(source)) return false;
+  if (entry.id === 353 && targetLanguage === "az" && !/\b(?:hockey|[123](?:st|nd|rd)\s+period)\b/iu.test(source)) return false;
+  if (entry.id === 353 && ["uz", "uzb"].includes(targetLanguage) &&
+      !/\b(?:ball hockey|beach soccer|floorball|ice hockey|[123](?:st|nd|rd)\s+period)\b/iu.test(source)) return false;
+  if (entry.id === 210 && ["uz", "uzb"].includes(targetLanguage) && !/\btoto\b/iu.test(source)) return false;
+  if (entry.id === 48 && /\bstraight\s+away\b/iu.test(source)) return false;
   if (entry.id === 177 && /\bin the event of\b/iu.test(source)) return false;
   if (entry.id === 356 && /^\s+(?:a|an|any|at least|single|pre-match|live|accumulators?|bets?|wagers?)\b/iu.test(after)) return false;
   if (entry.id === 334 && (/\bturn(?:ed|ing|s)?\s+$/iu.test(before) ||
       !/\bover\s*(?:\d+(?:[.,]\d+)?|\/\s*under)\b/iu.test(source))) return false;
   if (entry.id === 500 && !/(?:\bunder\s+\d+(?:[.,]\d+)?\b|\bover\s*\/\s*under\b|\btotal\s+under\b)/iu.test(source)) return false;
+  if (entry.id === 521 && ["ru", "es", "es-AR", "uz", "uzb"].includes(targetLanguage) &&
+      (/^wagers$/iu.test(match[0]) || /\b(?:a|the|void)\s+$/iu.test(before))) return false;
   if (entry.id === 392 && /\breserves?\s+the\s+right\b/iu.test(source)) return false;
   if (entry.id === 598 && /\btime\s+frames?\b/iu.test(source)) return false;
   if (entry.id === 130 && /\b(?:will|shall|be|is|are)\s+(?:be\s+)?credited\b/iu.test(source)) return false;
