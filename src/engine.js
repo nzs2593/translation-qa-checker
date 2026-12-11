@@ -17,7 +17,7 @@ const SCORE_RE = /\b\d{1,3}\s*[-:]\s*\d{1,3}\b/g;
 const MALFORMED_DATE_RE = /\b(?:\d{1,2}[-/.]\d{1,2}[-/.]\d{5,}|\d{4}[-/.]\d{1,2}[-/.]\d{3,})\b/g;
 const DATE_SHAPE_RE = /\b\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b/g;
 const ATTACHED_NUMBER_WORD_RE = /(?:\b\d+(?:[.,]\d+)?[\p{Ll}][\p{L}]*\b|\b[\p{Ll}][\p{L}]*\d+(?:[.,]\d+)?\b)/gu;
-const CURRENCY_RE = /ARS\$|AR\$|US\$|R\$|[€$£₽₮₼]|(?<![\w])(USD|EUR|GBP|RUB|UAH|KZT|MNT|AZN|UZS|BRL|BYN|kr\.)(?![\w])/gi;
+const CURRENCY_RE = /ARS\$|AR\$|US\$|R\$|[€$£₽₮₼]|(?<![\w])(USD|EUR|GBP|RUB|UAH|KZT|MNT|AZN|UZS|BRL|BYN|CLP|kr\.)(?![\w])/gi;
 
 function compareTokens(source, target, regex, issue) {
   const sourceTokens = [...source.matchAll(regex)].map((m) => m[0]);
@@ -170,6 +170,15 @@ function compareNumbersOutsideTemporalText(source, target, sourceProfile, target
   // a translator may move an amount or reorder list items in a sentence.
   sourceTokens = sourceTokens.filter((token) => !token.currency);
   targetTokens = targetTokens.filter((token) => !token.currency);
+  if (sourceProfile.locale === "ru" && targetProfile.locale === "uk" &&
+      /(?<![\p{L}])трьох\s+днів(?![\p{L}])/iu.test(target)) {
+    const sourceThreeDay = source.match(/(?<![\p{L}\p{N}])3\s+дн(?:я|ей)(?![\p{L}])/iu);
+    if (sourceThreeDay) {
+      const sourceIndex = sourceTokens.findIndex((token) => token.normalized === "3" &&
+        token.index >= sourceThreeDay.index && token.index < sourceThreeDay.index + sourceThreeDay[0].length);
+      if (sourceIndex >= 0) sourceTokens.splice(sourceIndex, 1);
+    }
+  }
   if (!compareCount && sourceTokens.length !== targetTokens.length) return [];
   const remaining = new Map();
   for (const token of targetTokens) {
@@ -472,6 +481,17 @@ function addCurrencyComparisons(source, target, sourceProfile, targetProfile, is
 
 function addQuotationChecks(target, targetProfile, issues) {
   if (!targetProfile.quoteStyle) return;
+  if (targetProfile.quoteStyle === "double") {
+    // Apostrophes inside words (o'yin, so'm) are letters in Uzbek Latin.
+    // Only the actual double quote delimiters need to be paired.
+    const quotes = [...target.matchAll(/"/gu)];
+    if (quotes.length % 2) {
+      const unmatched = quotes.at(-1);
+      issues.push(createIssue({ error_type: "QUOTATION_UNPAIRED", pool: "Punctuation", severity: "Minor",
+        location_in_target: location(unmatched.index, unmatched.index + 1),
+        explanation: "A double quotation mark has no matching partner." }));
+    }
+  }
   const invalid = targetProfile.quoteStyle === "guillemets" ? target.match(/["“”]/)
     : targetProfile.quoteStyle === "double" ? target.match(/[«»“”]/)
       : targetProfile.quoteStyle === "curly-double" ? target.match(/[«»"]/)

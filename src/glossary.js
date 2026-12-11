@@ -148,14 +148,28 @@ function phrasePattern(term, matchCase = false) {
 // Attested alternatives in approved translations. Keep the workbook term as
 // the primary display value, but do not flag an accepted full form as missing.
 const ACCEPTED_VARIANTS = Object.freeze({
-  110: { az: ["klikləyin"], uz: ["bosing", "bosgan"] },
+  31: { "pt-BR": ["aplicativo", "aplicativos"] },
+  50: { uzb: ["балансингиз", "балансингизга"] },
+  86: { uzb: ["бонусингиз", "бонуслар", "бонусларни"] },
+  87: { uzb: ["Бонус балансингиз", "Бонус балансингизга"] },
+  110: { az: ["klikləyin"], uz: ["bosing", "bosgan"], uzb: ["босинг", "босган"] },
+  200: { es: ["Giro Gratis", "Giros Gratis"], "pt-BR": ["Giro Grátis", "Giros Grátis"] },
+  304: { "pt-BR": ["celular", "celulares"] },
+  318: { "pt-BR": ["número"] },
+  360: { uk: ["гравці", "гравців"] },
+  382: { es: ["válido", "válidos"], "pt-BR": ["classificatório", "classificatórios"] },
+  431: { es: ["slots"], "pt-BR": ["jogos de caça-níqueis"] },
+  441: { es: ["giro", "giros"], "pt-BR": ["giro", "giros"] },
+  487: { az: ["tranzaksiya"], uk: ["транзакції"], "pt-BR": ["transações"] },
+  521: { uk: ["відіграти"], es: ["apuestas", "apuesta"], "pt-BR": ["apostar", "aposta"] },
+  525: { "pt-BR": ["site", "sites"], es: ["sitios web"] },
+  536: { "pt-BR": ["ganhos"], uzb: ["ютуқлар", "ютуқларни"] },
+  518: { uz: ["bekor qilinadi", "bekor qilinishi"], uzb: ["бекор қилинади", "бекор қилиниши"] },
+  539: { az: ["pul çıxarılması"], uz: ["yechib olish"], es: ["retiradas"], uzb: ["ечиб олиш"] },
   204: { uz: ["mablag'lar", "mablag'larni"] },
   269: { uz: ["joy"] },
   498: { uz: ["qayta qozonish sharti"] },
-  518: { uz: ["bekor qilinadi", "bekor qilinishi"] },
   538: { uz: ["mablag'larni yechib olsangiz"] },
-  539: { az: ["pul çıxarılması"], uz: ["yechib olish"] },
-  487: { az: ["tranzaksiya"] },
   199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
   318: { "es-AR": ["cantidad"] },
   356: { "es-AR": ["puesto"] },
@@ -177,8 +191,10 @@ function targetTermMatch(target, entry, language, matchCase) {
     const inflected = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
     if (inflected) return inflected;
   }
-  if (usesDefaultTerm && language === "uz" && [87, 104, 279].includes(entry.id)) {
-    const root = { 87: "Bonus balans", 104: "Kazino", 279: "Sodiqlik dastur" }[entry.id];
+  if (usesDefaultTerm && ["uz", "uzb"].includes(language) && [87, 104, 279].includes(entry.id)) {
+    const root = language === "uz"
+      ? { 87: "Bonus balans", 104: "Kazino", 279: "Sodiqlik dastur" }[entry.id]
+      : { 87: "Бонус баланс", 104: "Казино", 279: "Содиқлик дастур" }[entry.id];
     const inflected = glossaryRootPattern(root, entry.targetTerm, language, matchCase);
     const found = inflected ? [...target.matchAll(inflected)][0] : null;
     if (found) return found;
@@ -215,6 +231,10 @@ function glossarySenseApplies(entry, source, match, targetLanguage) {
   const before = source.slice(0, match.index ?? 0);
   const after = source.slice((match.index ?? 0) + match[0].length);
   if (entry.id === 285 && /^\s+of\b/iu.test(after)) return false;
+  if (entry.id === 641 && targetLanguage === "uk") return false;
+  if (entry.id === 506 && targetLanguage === "uk") return false;
+  if (entry.id === 196 && /\bBig Bass Football Bonanza\b/iu.test(source)) return false;
+  if (entry.id === 485 && /\b(?:can|could|to|will|may)\s+track\b/iu.test(source)) return false;
   if (entry.id === 190 && /^\s+(?:in|higher\s+on)\b/iu.test(after)) return false;
   if (entry.id === 382 && /^\s+bets?\b/iu.test(after)) return false;
   if (entry.id === 172 && !/\b(curling|bowls)\b/iu.test(source)) return false;
@@ -257,7 +277,7 @@ function glossaryGroups(rows, from, to) {
     needles: [...new Set([group.sourceTerm, ...group.entries.map((entry) => entry.sourceRoot || deriveGlossaryRoot(entry.sourceTerm, from)),
       ...(from === "en-GB" && /[^aeiou]y\b/iu.test(group.sourceTerm) ? [group.sourceTerm.replace(/y\b/iu, "")] : [])]
       .filter(Boolean).map((term) => term.split(/[ \u00a0-]/u)[0].toLocaleLowerCase()))],
-    patterns: [phrasePattern(group.sourceTerm),
+    patterns: [phrasePattern(group.sourceTerm, /^[\p{Lu}\p{N}]{2,5}$/u.test(group.sourceTerm)),
       ...(from === "en-GB" && group.sourceTerm.toLocaleLowerCase() === "turn over"
         ? [/(?<![\p{L}\p{N}])turn(?:ed|ing|s)?\s+over(?![\p{L}\p{N}])/giu] : []),
       ...group.entries.map((entry) =>

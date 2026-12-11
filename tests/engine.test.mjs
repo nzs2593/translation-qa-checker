@@ -47,6 +47,14 @@ const argentineEuro = runRuleEngine({
   sourceLanguage: "en", targetLanguage: "es-AR"
 });
 assert.equal(argentineEuro.some((issue) => issue.error_type === "CURRENCY_FORMAT"), false);
+for (const word of ["o'yin", "so'm", "g'oya"]) {
+  const issues = runRuleEngine({ source: 'Read the label.', target: `"${word}" yozuvini o'qing.`,
+    sourceLanguage: "en", targetLanguage: "uz-Latn", glossaryRows: [] });
+  assert.equal(issues.some((issue) => issue.error_type.startsWith("QUOTATION_")), false, word);
+}
+assert.equal(runRuleEngine({ source: 'Read the label.', target: '"o\'yin yozuvini o\'qing.',
+  sourceLanguage: "en", targetLanguage: "uz-Latn", glossaryRows: [] })
+  .some((issue) => issue.error_type === "QUOTATION_UNPAIRED"), true);
 assert.equal(runRuleEngine({ source: "Prizes: €25 and €50", target: "Prémios: € 50 e € 25",
   sourceLanguage: "en", targetLanguage: "pt-BR", glossaryRows: [] })
   .some((issue) => issue.error_type === "CURRENCY_AMOUNT_MISMATCH"), false);

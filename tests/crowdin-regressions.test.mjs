@@ -37,3 +37,29 @@ const spacedAmount = check("Receive €5", "10\u00a0₼ alın");
 assert.equal(spacedAmount.some((issue) => issue.error_type === "CURRENCY_FORMAT"), false);
 assert.equal(spacedAmount.some((issue) => issue.error_type === "CURRENCY_CONVERSION_REVIEW"), true);
 assert.equal(check("Receive €5", "10₼ alın").some((issue) => issue.error_type === "CURRENCY_FORMAT"), true);
+
+const crossLanguage = (source, target, sourceLanguage, targetLanguage) =>
+  runRuleEngine({ source, target, sourceLanguage, targetLanguage, glossaryRows: rows });
+assert.equal(crossLanguage("Runs from 3<0>rd</0> until 19<1>th</1> July*",
+  "Acontece de 2<0></0> a 19<1></1> de julho.*", "en", "pt-BR")
+  .some((issue) => issue.error_type === "NUMBER_MISMATCH"), true);
+assert.equal(crossLanguage("Prize pool:<0> €1,750 and 2,700 Free Spins</0>",
+  "Bote de premios:<0> 1.750.000 CLP y 2.700 GG</0>", "en", "es")
+  .some((issue) => issue.error_type === "NUMBER_MISMATCH"), false);
+assert.equal(crossLanguage("Prize pool:<0> €1,750 and 2,700 Free Spins</0>",
+  "Bote de premios:<0> 1.750.000 CLP y 2.700 GG</0>", "en", "es")
+  .some((issue) => issue.error_type === "CURRENCY_CONVERSION_REVIEW"), true);
+assert.deepEqual(checkGlossary("The Free Spins will be awarded in Big Bass Football Bonanza",
+  "Los Giros Gratis se premiarán en Big Bass Football Bonanza", "en", "es", rows), []);
+assert.deepEqual(checkGlossary("Winnings from Free Spins are available",
+  "Os ganhos dos Giros Grátis estão disponíveis", "en", "pt-BR", rows), []);
+assert.deepEqual(checkGlossary("Игроки получат бонус от акции",
+  "Гравці отримають бонус від акції", "ru", "uk", rows), []);
+assert.deepEqual(checkGlossary("Mbet проверяет данные о транзакциях",
+  "Mbet перевіряє дані про транзакції", "ru", "uk", rows), []);
+assert.equal(crossLanguage("Акция действует 3 дня.", "Акція діє протягом трьох днів.", "ru", "uk")
+  .some((issue) => issue.error_type === "NUMBER_MISMATCH"), false);
+assert.equal(crossLanguage("Акция действует 4 дня.", "Акція діє протягом трьох днів.", "ru", "uk")
+  .some((issue) => issue.error_type === "NUMBER_MISMATCH"), true);
+assert.deepEqual(checkGlossary("another active Bonus in the Casino",
+  "Казинода бошқа фаол бонусингиз", "en", "uz-Cyrl", rows), []);

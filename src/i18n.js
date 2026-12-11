@@ -268,6 +268,7 @@ export const ISSUE_CATALOG = Object.freeze([
   { type: "PERCENTAGE_FORMAT", pool: "Percentage", severity: "Minor", en: "The percentage sign uses an incorrect position or spacing.", ru: "Знак процента стоит неверно или отделён неправильным пробелом." },
   { type: "PUNCTUATION_MISMATCH", pool: "Punctuation", severity: "Minor", en: "Terminal punctuation differs between source and target.", ru: "Конечный знак препинания отличается в оригинале и переводе." },
   { type: "QUOTATION_STYLE", pool: "Punctuation", severity: "Minor", en: "Quotation marks do not follow the selected language profile.", ru: "Кавычки не соответствуют выбранному языковому профилю." },
+  { type: "QUOTATION_UNPAIRED", pool: "Punctuation", severity: "Minor", en: "A double quotation mark has no matching partner.", ru: "У двойной кавычки нет пары." },
   { type: "MULTIPLE_SPACES", pool: "Spacing", severity: "Minor", en: "Target contains consecutive spaces.", ru: "В переводе обнаружены двойные или множественные пробелы." },
   { type: "TRAILING_SPACE", pool: "Spacing", severity: "Minor", en: "Target contains a space at the end of a line.", ru: "В конце строки перевода стоит лишний пробел." },
   { type: "LEADING_SPACE", pool: "Spacing", severity: "Minor", en: "Target contains a space at the beginning of a line.", ru: "В начале строки перевода стоит лишний пробел." },

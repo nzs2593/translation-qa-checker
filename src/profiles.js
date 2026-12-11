@@ -11,7 +11,7 @@ export const BASE_LANGUAGE_PROFILES = Object.freeze({
   "es": {
     label: "Spanish", dateOrder: "DMY", dateFormat: "DD/MM/YYYY", dateSeparator: "/", decimal: ",", grouping: ".", percentSpace: false,
     quoteStyle: null, currencyPlacement: "suffix", currencySpace: "", defaultTimezone: null,
-    currencyRules: { "AR$": { placement: "suffix", space: "" }, "₼": { placement: "suffix", space: "" }, "US$": { placement: "prefix", space: "" }, "USD": { placement: "suffix", space: " " }, "EUR": { placement: "suffix", space: " " } }
+    currencyRules: { "AR$": { placement: "suffix", space: "" }, "₼": { placement: "suffix", space: "" }, "US$": { placement: "prefix", space: "" }, "USD": { placement: "suffix", space: " " }, "EUR": { placement: "suffix", space: " " }, "CLP": { placement: "suffix", space: " " } }
   },
   "es-AR": {
     label: "Argentine Spanish", dateOrder: "DMY", dateFormat: "DD/MM/YYYY", dateSeparator: "/", decimal: ",", grouping: ".", percentSpace: false,

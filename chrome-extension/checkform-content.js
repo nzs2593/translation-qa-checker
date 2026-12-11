@@ -79,7 +79,7 @@
       currencyPlacement: "suffix",
       currencySpace: "",
       defaultTimezone: null,
-      currencyRules: { "AR$": { placement: "suffix", space: "" }, "\u20BC": { placement: "suffix", space: "" }, "US$": { placement: "prefix", space: "" }, "USD": { placement: "suffix", space: " " }, "EUR": { placement: "suffix", space: " " } }
+      currencyRules: { "AR$": { placement: "suffix", space: "" }, "\u20BC": { placement: "suffix", space: "" }, "US$": { placement: "prefix", space: "" }, "USD": { placement: "suffix", space: " " }, "EUR": { placement: "suffix", space: " " }, "CLP": { placement: "suffix", space: " " } }
     },
     "es-AR": {
       label: "Argentine Spanish",
@@ -755,14 +755,28 @@
     return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
   }
   var ACCEPTED_VARIANTS = Object.freeze({
-    110: { az: ["klikl\u0259yin"], uz: ["bosing", "bosgan"] },
+    31: { "pt-BR": ["aplicativo", "aplicativos"] },
+    50: { uzb: ["\u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437", "\u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437\u0433\u0430"] },
+    86: { uzb: ["\u0431\u043E\u043D\u0443\u0441\u0438\u043D\u0433\u0438\u0437", "\u0431\u043E\u043D\u0443\u0441\u043B\u0430\u0440", "\u0431\u043E\u043D\u0443\u0441\u043B\u0430\u0440\u043D\u0438"] },
+    87: { uzb: ["\u0411\u043E\u043D\u0443\u0441 \u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437", "\u0411\u043E\u043D\u0443\u0441 \u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437\u0433\u0430"] },
+    110: { az: ["klikl\u0259yin"], uz: ["bosing", "bosgan"], uzb: ["\u0431\u043E\u0441\u0438\u043D\u0433", "\u0431\u043E\u0441\u0433\u0430\u043D"] },
+    200: { es: ["Giro Gratis", "Giros Gratis"], "pt-BR": ["Giro Gr\xE1tis", "Giros Gr\xE1tis"] },
+    304: { "pt-BR": ["celular", "celulares"] },
+    318: { "pt-BR": ["n\xFAmero"] },
+    360: { uk: ["\u0433\u0440\u0430\u0432\u0446\u0456", "\u0433\u0440\u0430\u0432\u0446\u0456\u0432"] },
+    382: { es: ["v\xE1lido", "v\xE1lidos"], "pt-BR": ["classificat\xF3rio", "classificat\xF3rios"] },
+    431: { es: ["slots"], "pt-BR": ["jogos de ca\xE7a-n\xEDqueis"] },
+    441: { es: ["giro", "giros"], "pt-BR": ["giro", "giros"] },
+    487: { az: ["tranzaksiya"], uk: ["\u0442\u0440\u0430\u043D\u0437\u0430\u043A\u0446\u0456\u0457"], "pt-BR": ["transa\xE7\xF5es"] },
+    521: { uk: ["\u0432\u0456\u0434\u0456\u0433\u0440\u0430\u0442\u0438"], es: ["apuestas", "apuesta"], "pt-BR": ["apostar", "aposta"] },
+    525: { "pt-BR": ["site", "sites"], es: ["sitios web"] },
+    536: { "pt-BR": ["ganhos"], uzb: ["\u044E\u0442\u0443\u049B\u043B\u0430\u0440", "\u044E\u0442\u0443\u049B\u043B\u0430\u0440\u043D\u0438"] },
+    518: { uz: ["bekor qilinadi", "bekor qilinishi"], uzb: ["\u0431\u0435\u043A\u043E\u0440 \u049B\u0438\u043B\u0438\u043D\u0430\u0434\u0438", "\u0431\u0435\u043A\u043E\u0440 \u049B\u0438\u043B\u0438\u043D\u0438\u0448\u0438"] },
+    539: { az: ["pul \xE7\u0131xar\u0131lmas\u0131"], uz: ["yechib olish"], es: ["retiradas"], uzb: ["\u0435\u0447\u0438\u0431 \u043E\u043B\u0438\u0448"] },
     204: { uz: ["mablag'lar", "mablag'larni"] },
     269: { uz: ["joy"] },
     498: { uz: ["qayta qozonish sharti"] },
-    518: { uz: ["bekor qilinadi", "bekor qilinishi"] },
     538: { uz: ["mablag'larni yechib olsangiz"] },
-    539: { az: ["pul \xE7\u0131xar\u0131lmas\u0131"], uz: ["yechib olish"] },
-    487: { az: ["tranzaksiya"] },
     199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
     318: { "es-AR": ["cantidad"] },
     356: { "es-AR": ["puesto"] },
@@ -779,8 +793,8 @@
       const inflected = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
       if (inflected) return inflected;
     }
-    if (usesDefaultTerm && language === "uz" && [87, 104, 279].includes(entry.id)) {
-      const root2 = { 87: "Bonus balans", 104: "Kazino", 279: "Sodiqlik dastur" }[entry.id];
+    if (usesDefaultTerm && ["uz", "uzb"].includes(language) && [87, 104, 279].includes(entry.id)) {
+      const root2 = language === "uz" ? { 87: "Bonus balans", 104: "Kazino", 279: "Sodiqlik dastur" }[entry.id] : { 87: "\u0411\u043E\u043D\u0443\u0441 \u0431\u0430\u043B\u0430\u043D\u0441", 104: "\u041A\u0430\u0437\u0438\u043D\u043E", 279: "\u0421\u043E\u0434\u0438\u049B\u043B\u0438\u043A \u0434\u0430\u0441\u0442\u0443\u0440" }[entry.id];
       const inflected = glossaryRootPattern(root2, entry.targetTerm, language, matchCase);
       const found = inflected ? [...target.matchAll(inflected)][0] : null;
       if (found) return found;
@@ -815,6 +829,10 @@
     const before = source.slice(0, match.index ?? 0);
     const after = source.slice((match.index ?? 0) + match[0].length);
     if (entry.id === 285 && /^\s+of\b/iu.test(after)) return false;
+    if (entry.id === 641 && targetLanguage === "uk") return false;
+    if (entry.id === 506 && targetLanguage === "uk") return false;
+    if (entry.id === 196 && /\bBig Bass Football Bonanza\b/iu.test(source)) return false;
+    if (entry.id === 485 && /\b(?:can|could|to|will|may)\s+track\b/iu.test(source)) return false;
     if (entry.id === 190 && /^\s+(?:in|higher\s+on)\b/iu.test(after)) return false;
     if (entry.id === 382 && /^\s+bets?\b/iu.test(after)) return false;
     if (entry.id === 172 && !/\b(curling|bowls)\b/iu.test(source)) return false;
@@ -864,7 +882,7 @@
         ...from === "en-GB" && /[^aeiou]y\b/iu.test(group.sourceTerm) ? [group.sourceTerm.replace(/y\b/iu, "")] : []
       ].filter(Boolean).map((term) => term.split(/[ \u00a0-]/u)[0].toLocaleLowerCase()))],
       patterns: [
-        phrasePattern(group.sourceTerm),
+        phrasePattern(group.sourceTerm, /^[\p{Lu}\p{N}]{2,5}$/u.test(group.sourceTerm)),
         ...from === "en-GB" && group.sourceTerm.toLocaleLowerCase() === "turn over" ? [/(?<![\p{L}\p{N}])turn(?:ed|ing|s)?\s+over(?![\p{L}\p{N}])/giu] : [],
         ...group.entries.map((entry) => glossaryRootPattern(
           entry.sourceRoot === void 0 ? deriveGlossaryRoot(entry.sourceTerm, from) : entry.sourceRoot,
@@ -997,7 +1015,7 @@
   var MALFORMED_DATE_RE = /\b(?:\d{1,2}[-/.]\d{1,2}[-/.]\d{5,}|\d{4}[-/.]\d{1,2}[-/.]\d{3,})\b/g;
   var DATE_SHAPE_RE = /\b\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b/g;
   var ATTACHED_NUMBER_WORD_RE = /(?:\b\d+(?:[.,]\d+)?[\p{Ll}][\p{L}]*\b|\b[\p{Ll}][\p{L}]*\d+(?:[.,]\d+)?\b)/gu;
-  var CURRENCY_RE = /ARS\$|AR\$|US\$|R\$|[€$£₽₮₼]|(?<![\w])(USD|EUR|GBP|RUB|UAH|KZT|MNT|AZN|UZS|BRL|BYN|kr\.)(?![\w])/gi;
+  var CURRENCY_RE = /ARS\$|AR\$|US\$|R\$|[€$£₽₮₼]|(?<![\w])(USD|EUR|GBP|RUB|UAH|KZT|MNT|AZN|UZS|BRL|BYN|CLP|kr\.)(?![\w])/gi;
   function compareTokens(source, target, regex, issue) {
     const sourceTokens = [...source.matchAll(regex)].map((m) => m[0]);
     const targetTokens = [...target.matchAll(regex)].map((m) => m[0]);
@@ -1139,6 +1157,13 @@
     }
     sourceTokens = sourceTokens.filter((token) => !token.currency);
     targetTokens = targetTokens.filter((token) => !token.currency);
+    if (sourceProfile.locale === "ru" && targetProfile.locale === "uk" && /(?<![\p{L}])трьох\s+днів(?![\p{L}])/iu.test(target)) {
+      const sourceThreeDay = source.match(/(?<![\p{L}\p{N}])3\s+дн(?:я|ей)(?![\p{L}])/iu);
+      if (sourceThreeDay) {
+        const sourceIndex = sourceTokens.findIndex((token) => token.normalized === "3" && token.index >= sourceThreeDay.index && token.index < sourceThreeDay.index + sourceThreeDay[0].length);
+        if (sourceIndex >= 0) sourceTokens.splice(sourceIndex, 1);
+      }
+    }
     if (!compareCount && sourceTokens.length !== targetTokens.length) return [];
     const remaining = /* @__PURE__ */ new Map();
     for (const token of targetTokens) {
@@ -1425,6 +1450,19 @@
   }
   function addQuotationChecks(target, targetProfile, issues) {
     if (!targetProfile.quoteStyle) return;
+    if (targetProfile.quoteStyle === "double") {
+      const quotes = [...target.matchAll(/"/gu)];
+      if (quotes.length % 2) {
+        const unmatched = quotes.at(-1);
+        issues.push(createIssue({
+          error_type: "QUOTATION_UNPAIRED",
+          pool: "Punctuation",
+          severity: "Minor",
+          location_in_target: location2(unmatched.index, unmatched.index + 1),
+          explanation: "A double quotation mark has no matching partner."
+        }));
+      }
+    }
     const invalid = targetProfile.quoteStyle === "guillemets" ? target.match(/["“”]/) : targetProfile.quoteStyle === "double" ? target.match(/[«»“”]/) : targetProfile.quoteStyle === "curly-double" ? target.match(/[«»"]/) : target.match(/"/);
     if (invalid) issues.push(createIssue({ error_type: "QUOTATION_STYLE", pool: "Punctuation", severity: "Minor", location_in_target: location2(invalid.index, invalid.index + invalid[0].length), explanation: "Quotation marks do not follow the selected language profile." }));
   }
@@ -1507,6 +1545,7 @@
     { type: "PERCENTAGE_FORMAT", pool: "Percentage", severity: "Minor", en: "The percentage sign uses an incorrect position or spacing.", ru: "\u0417\u043D\u0430\u043A \u043F\u0440\u043E\u0446\u0435\u043D\u0442\u0430 \u0441\u0442\u043E\u0438\u0442 \u043D\u0435\u0432\u0435\u0440\u043D\u043E \u0438\u043B\u0438 \u043E\u0442\u0434\u0435\u043B\u0451\u043D \u043D\u0435\u043F\u0440\u0430\u0432\u0438\u043B\u044C\u043D\u044B\u043C \u043F\u0440\u043E\u0431\u0435\u043B\u043E\u043C." },
     { type: "PUNCTUATION_MISMATCH", pool: "Punctuation", severity: "Minor", en: "Terminal punctuation differs between source and target.", ru: "\u041A\u043E\u043D\u0435\u0447\u043D\u044B\u0439 \u0437\u043D\u0430\u043A \u043F\u0440\u0435\u043F\u0438\u043D\u0430\u043D\u0438\u044F \u043E\u0442\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F \u0432 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u0435 \u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0435." },
     { type: "QUOTATION_STYLE", pool: "Punctuation", severity: "Minor", en: "Quotation marks do not follow the selected language profile.", ru: "\u041A\u0430\u0432\u044B\u0447\u043A\u0438 \u043D\u0435 \u0441\u043E\u043E\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u044E\u0442 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u043C\u0443 \u044F\u0437\u044B\u043A\u043E\u0432\u043E\u043C\u0443 \u043F\u0440\u043E\u0444\u0438\u043B\u044E." },
+    { type: "QUOTATION_UNPAIRED", pool: "Punctuation", severity: "Minor", en: "A double quotation mark has no matching partner.", ru: "\u0423 \u0434\u0432\u043E\u0439\u043D\u043E\u0439 \u043A\u0430\u0432\u044B\u0447\u043A\u0438 \u043D\u0435\u0442 \u043F\u0430\u0440\u044B." },
     { type: "MULTIPLE_SPACES", pool: "Spacing", severity: "Minor", en: "Target contains consecutive spaces.", ru: "\u0412 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0435 \u043E\u0431\u043D\u0430\u0440\u0443\u0436\u0435\u043D\u044B \u0434\u0432\u043E\u0439\u043D\u044B\u0435 \u0438\u043B\u0438 \u043C\u043D\u043E\u0436\u0435\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0435 \u043F\u0440\u043E\u0431\u0435\u043B\u044B." },
     { type: "TRAILING_SPACE", pool: "Spacing", severity: "Minor", en: "Target contains a space at the end of a line.", ru: "\u0412 \u043A\u043E\u043D\u0446\u0435 \u0441\u0442\u0440\u043E\u043A\u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0430 \u0441\u0442\u043E\u0438\u0442 \u043B\u0438\u0448\u043D\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u043B." },
     { type: "LEADING_SPACE", pool: "Spacing", severity: "Minor", en: "Target contains a space at the beginning of a line.", ru: "\u0412 \u043D\u0430\u0447\u0430\u043B\u0435 \u0441\u0442\u0440\u043E\u043A\u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0430 \u0441\u0442\u043E\u0438\u0442 \u043B\u0438\u0448\u043D\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u043B." },
