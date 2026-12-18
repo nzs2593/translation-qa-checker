@@ -673,12 +673,13 @@
     const uzbek = language === "uz" || language === "uzb";
     const candidate = language === "hr" ? String(term ?? "").toLocaleLowerCase("hr") : String(term ?? "");
     if (!SUFFIXES[language] || !(uzbek ? UZBEK_LOWERCASE_PHRASE : LOWERCASE_PHRASE).test(candidate)) return "";
-    term = candidate;
+    if (language === "hr" && new RegExp("^\\p{Lu}+$", "u").test(term)) return "";
+    if (language !== "hr") term = candidate;
     const words = term.split(/[ \u00a0-]/u);
     const last = words.at(-1);
     if (last.length < (words.length > 1 ? 4 : language === "az" ? 4 : 5)) return "";
     if (language === "hr") {
-      return term.split(/([ \u00a0-]+)/u).map((word) => word.length >= 5 && /^[\p{Ll}]+$/u.test(word) && /[aeiou]$/u.test(word) ? word.slice(0, -1) : word).join("");
+      return term.split(/([ \u00a0-]+)/u).map((word) => word.length >= 5 && new RegExp("^\\p{Lu}?\\p{Ll}+$", "u").test(word) && /[aeiou]$/u.test(word) ? word.slice(0, -1) : word).join("");
     }
     if (language === "ru" || language === "uk") {
       return term.split(/([ \u00a0-]+)/u).map((word) => {
@@ -718,6 +719,9 @@
         const pieces = words.map((word) => {
           const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           if (word.length < 4 || /s$/iu.test(word)) return escapedWord;
+          if (["es", "es-AR"].includes(language) && /ión$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -3)}iones`;
+          if (language === "pt-BR" && /ção$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -2)}\xF5es`;
+          if (language === "pt-BR" && /al$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -1)}is`;
           if (language === "en-GB" && /[^aeiou]y$/iu.test(word)) return `${escapedWord}|${escapedWord.slice(0, -1)}ies`;
           if ((language === "es" || language === "es-AR") && /z$/iu.test(word)) return `${escapedWord}|${escapedWord.slice(0, -1)}ces`;
           if (language === "pt-BR" && /m$/iu.test(word)) return `${escapedWord}|${escapedWord.slice(0, -1)}ns`;
@@ -854,7 +858,7 @@
     110: { az: ["klikl\u0259yin"], uz: ["bosing", "bosgan"], uzb: ["\u0431\u043E\u0441\u0438\u043D\u0433", "\u0431\u043E\u0441\u0433\u0430\u043D"] },
     200: { es: ["Giro Gratis", "Giros Gratis"], "pt-BR": ["Giro Gr\xE1tis", "Giros Gr\xE1tis"] },
     304: { "pt-BR": ["celular", "celulares"] },
-    318: { "pt-BR": ["n\xFAmero"] },
+    318: { "pt-BR": ["n\xFAmero"], "es-AR": ["cantidad"] },
     360: { uk: ["\u0433\u0440\u0430\u0432\u0446\u0456", "\u0433\u0440\u0430\u0432\u0446\u0456\u0432"] },
     382: { es: ["v\xE1lido", "v\xE1lidos"], "pt-BR": ["classificat\xF3rio", "classificat\xF3rios"] },
     431: { es: ["slots"], "pt-BR": ["jogos de ca\xE7a-n\xEDqueis"] },
@@ -870,7 +874,6 @@
     498: { uz: ["qayta qozonish sharti"] },
     538: { uz: ["mablag'larni yechib olsangiz"] },
     199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
-    318: { "es-AR": ["cantidad"] },
     356: { "es-AR": ["puesto"] },
     376: { "es-AR": ["pozo de premios"] },
     425: { "es-AR": ["liquidarse"] },
@@ -949,8 +952,8 @@
       if (entry.id === 165 && /\b(?:a|in)\s+$/iu.test(before) && /\b(?:basketball|football|match|game)\b/iu.test(source)) return false;
       if (entry.id === 410 && /^scores?$/iu.test(match[0]) && /\b(?:scores? are|scores? were|scores? remain)\b/iu.test(source)) return false;
       if (entry.id === 423 && /\bset\s+(?:a|to|at|the|of|on|by)\b/iu.test(source)) return false;
-      if (entry.id === 226 && /\bhalf[- ]time\b/iu.test(source)) return false;
-      if (entry.id === 67 && /\b(?:can|could|to|will|may|you)\s+bet\b/iu.test(source)) return false;
+      if (entry.id === 226 && /^[- ]time\b/iu.test(after)) return false;
+      if (entry.id === 67 && /\b(?:can|could|to|will|may|you)\s+$/iu.test(before)) return false;
     }
     if (entry.sourceTerm?.toLocaleLowerCase() === "account" && /\b(?:take|takes|taking|taken|took)\s+into\s+$/iu.test(before)) return false;
     if (entry.id === 285 && /^\s+of\b/iu.test(after)) return false;

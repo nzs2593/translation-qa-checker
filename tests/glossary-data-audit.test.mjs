@@ -3,7 +3,7 @@ import { checkGlossary, getGlossaryRows } from "../src/glossary.js";
 import { glossaryRootPattern } from "../src/glossary-roots.js";
 
 const rows = getGlossaryRows();
-const columns = { "en-GB": "en", az: "az", da: "da", mn: "mn", "pt-BR": "pt-BR",
+const columns = { "en-GB": "en", hr: "hr", az: "az", da: "da", mn: "mn", "pt-BR": "pt-BR",
   ru: "ru", es: "es", "es-AR": "es-AR", uk: "uk", uz: "uz-Latn", uzb: "uz-Cyrl" };
 let checkedRoots = 0;
 let checkedPairs = 0;

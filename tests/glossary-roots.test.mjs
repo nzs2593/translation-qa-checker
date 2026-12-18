@@ -95,3 +95,16 @@ for (const [word, warnings] of [["básquet", 0], ["básquetbol", 0], ["béisbol"
 }
 assert.equal(checkGlossary("Basketball Betting", "Apuestas de básquetbol", "en", "es-AR",
   [{ ...basketball, roots: { "es-AR": "" } }]).length, 1);
+
+for (const [locale, source, correct, incorrect] of [
+  ["es", "competition", "competiciones", "competiciónes"],
+  ["pt-BR", "competition", "competições", "competiçãoes"],
+  ["pt-BR", "final", "finais", "finales"],
+  ["pt-BR", "number", "número", "numeroso"],
+]) {
+  assert.deepEqual(checkGlossary(source, correct, "en", locale), []);
+  assert.ok(checkGlossary(source, incorrect, "en", locale).length > 0);
+}
+const repeatedBet = checkGlossary("You can bet. Your bet counts.", "Podés apostar. Cuenta.", "en", "es-AR");
+assert.deepEqual(repeatedBet.filter(issue => issue.glossary?.sourceTerm === "bet")
+  .map(issue => issue.location_in_source.start), [18]);

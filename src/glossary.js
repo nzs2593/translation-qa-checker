@@ -155,7 +155,7 @@ const ACCEPTED_VARIANTS = Object.freeze({
   110: { az: ["klikləyin"], uz: ["bosing", "bosgan"], uzb: ["босинг", "босган"] },
   200: { es: ["Giro Gratis", "Giros Gratis"], "pt-BR": ["Giro Grátis", "Giros Grátis"] },
   304: { "pt-BR": ["celular", "celulares"] },
-  318: { "pt-BR": ["número"] },
+  318: { "pt-BR": ["número"], "es-AR": ["cantidad"] },
   360: { uk: ["гравці", "гравців"] },
   382: { es: ["válido", "válidos"], "pt-BR": ["classificatório", "classificatórios"] },
   431: { es: ["slots"], "pt-BR": ["jogos de caça-níqueis"] },
@@ -171,7 +171,6 @@ const ACCEPTED_VARIANTS = Object.freeze({
   498: { uz: ["qayta qozonish sharti"] },
   538: { uz: ["mablag'larni yechib olsangiz"] },
   199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
-  318: { "es-AR": ["cantidad"] },
   356: { "es-AR": ["puesto"] },
   376: { "es-AR": ["pozo de premios"] },
   425: { "es-AR": ["liquidarse"] },
@@ -263,8 +262,8 @@ function glossarySenseApplies(entry, source, match, targetLanguage) {
     if (entry.id === 165 && /\b(?:a|in)\s+$/iu.test(before) && /\b(?:basketball|football|match|game)\b/iu.test(source)) return false;
     if (entry.id === 410 && /^scores?$/iu.test(match[0]) && /\b(?:scores? are|scores? were|scores? remain)\b/iu.test(source)) return false;
     if (entry.id === 423 && /\bset\s+(?:a|to|at|the|of|on|by)\b/iu.test(source)) return false;
-    if (entry.id === 226 && /\bhalf[- ]time\b/iu.test(source)) return false;
-    if (entry.id === 67 && /\b(?:can|could|to|will|may|you)\s+bet\b/iu.test(source)) return false;
+    if (entry.id === 226 && /^[- ]time\b/iu.test(after)) return false;
+    if (entry.id === 67 && /\b(?:can|could|to|will|may|you)\s+$/iu.test(before)) return false;
   }
   if (entry.sourceTerm?.toLocaleLowerCase() === "account" && /\b(?:take|takes|taking|taken|took)\s+into\s+$/iu.test(before)) return false;
   if (entry.id === 285 && /^\s+of\b/iu.test(after)) return false;

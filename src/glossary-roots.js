@@ -34,13 +34,14 @@ export function deriveGlossaryRoot(term, language) {
   const uzbek = language === "uz" || language === "uzb";
   const candidate = language === "hr" ? String(term ?? "").toLocaleLowerCase("hr") : String(term ?? "");
   if (!SUFFIXES[language] || !(uzbek ? UZBEK_LOWERCASE_PHRASE : LOWERCASE_PHRASE).test(candidate)) return "";
-  term = candidate;
+  if (language === "hr" && /^\p{Lu}+$/u.test(term)) return "";
+  if (language !== "hr") term = candidate;
   const words = term.split(/[ \u00a0-]/u);
   const last = words.at(-1);
   if (last.length < (words.length > 1 ? 4 : language === "az" ? 4 : 5)) return "";
   if (language === "hr") {
     return term.split(/([ \u00a0-]+)/u).map((word) =>
-      word.length >= 5 && /^[\p{Ll}]+$/u.test(word) && /[aeiou]$/u.test(word)
+      word.length >= 5 && /^\p{Lu}?\p{Ll}+$/u.test(word) && /[aeiou]$/u.test(word)
         ? word.slice(0, -1) : word).join("");
   }
   if (language === "ru" || language === "uk") {
@@ -88,6 +89,9 @@ export function glossaryRootPattern(root, term, language, matchCase = false) {
       const pieces = words.map((word) => {
         const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         if (word.length < 4 || /s$/iu.test(word)) return escapedWord;
+        if (["es", "es-AR"].includes(language) && /ión$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -3)}iones`;
+        if (language === "pt-BR" && /ção$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -2)}ões`;
+        if (language === "pt-BR" && /al$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -1)}is`;
         if (language === "en-GB" && /[^aeiou]y$/iu.test(word)) return `${escapedWord}|${escapedWord.slice(0, -1)}ies`;
         if ((language === "es" || language === "es-AR") && /z$/iu.test(word)) return `${escapedWord}|${escapedWord.slice(0, -1)}ces`;
         if (language === "pt-BR" && /m$/iu.test(word)) return `${escapedWord}|${escapedWord.slice(0, -1)}ns`;
