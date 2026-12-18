@@ -1560,7 +1560,7 @@
   }
   function sameCurrency(sourceMarker, targetMarker, sourceProfile) {
     if (sourceMarker === targetMarker) return true;
-    return sourceProfile.language === "en" && sourceMarker === "$" && targetMarker === "US$";
+    return sourceProfile.language === "en" && sourceMarker === "$" && ["US$", "USD"].includes(targetMarker);
   }
   function validCurrencyNumber(raw, profile) {
     if (["en", "es-AR"].includes(profile.locale) && /^\d+(?:[.,]\d+)?[Kk]$/u.test(raw)) return true;

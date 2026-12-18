@@ -407,7 +407,7 @@ function sameCurrency(sourceMarker, targetMarker, sourceProfile) {
   if (sourceMarker === targetMarker) return true;
   // An English bare dollar sign is USD in this workflow; Argentine Spanish
   // spells that same currency explicitly as US$ to distinguish it from AR$.
-  return sourceProfile.language === "en" && sourceMarker === "$" && targetMarker === "US$";
+  return sourceProfile.language === "en" && sourceMarker === "$" && ["US$", "USD"].includes(targetMarker);
 }
 
 function validCurrencyNumber(raw, profile) {

@@ -1,4 +1,4 @@
-# CHECKform — v2.24
+# CHECKform — v2.25
 
 Croatian (`hr`) is available in the site and Chrome extension. Its 394 English–Croatian terminology pairs come from `data/HR TB.xlsx`; regenerate `src/croatian-glossary-data.js` with `python scripts/build-croatian-glossary.py` after updating that workbook. The Croatian profile checks decimal commas, thousands separators, dates, currency placement and non-breaking spaces before `%` and `€`. Betting lines preserve source notation such as `+1.5` and `-2.0`. The default GMT offset is +1; editors can change it in the GMT table when the market requires another offset.
 

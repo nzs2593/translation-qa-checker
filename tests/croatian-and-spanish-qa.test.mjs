@@ -18,6 +18,7 @@ test("Croatian terminology base and profile are available", () => {
 test("Croatian examples retain betting decimals, dates, and equivalent euro notation", () => {
   assert.deepEqual(issues("Asian handicap +1.5", "azijski hendikep +1.5", "hr"), []);
   assert.deepEqual(issues("Earn €100", "Zaradite 100 EUR", "hr"), []);
+  assert.deepEqual(issues("Bonus of up to $250", "Bonus do najviše 250 USD", "hr"), []);
   assert.deepEqual(issues("25%", "25\u00a0%", "hr"), []);
   assert.deepEqual(issues("17/3/2026", "17. 3. 2026.", "hr"), []);
 });
