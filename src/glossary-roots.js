@@ -77,6 +77,10 @@ export function glossaryRootPattern(root, term, language, matchCase = false) {
       return new RegExp(`(?<![\\p{L}\\p{N}])${words.join("")}(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
     }
   }
+  // The short and full Argentine names for basketball share this root.
+  if (language === "es-AR" && root === "básquet" && /^(?:básquet|básquetbol)$/iu.test(term)) {
+    return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?:bol(?:es)?|es)?(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
+  }
   if (["en-GB", "es", "es-AR", "pt-BR"].includes(language) && root === term) {
     const words = root.split(/\s+/u);
     const terms = term.split(/\s+/u);

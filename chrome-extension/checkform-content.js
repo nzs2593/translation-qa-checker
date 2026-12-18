@@ -708,6 +708,9 @@
         return new RegExp(`(?<![\\p{L}\\p{N}])${words.join("")}(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
       }
     }
+    if (language === "es-AR" && root === "b\xE1squet" && /^(?:básquet|básquetbol)$/iu.test(term)) {
+      return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?:bol(?:es)?|es)?(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
+    }
     if (["en-GB", "es", "es-AR", "pt-BR"].includes(language) && root === term) {
       const words = root.split(/\s+/u);
       const terms = term.split(/\s+/u);
@@ -877,10 +880,6 @@
   var DEFAULT_TERMS_BY_ID = new Map(GLOSSARY_DEFAULTS2.map((row) => [row.id, row.terms]));
   function targetTermMatch(target, entry, language, matchCase) {
     const usesDefaultTerm = DEFAULT_TERMS_BY_ID.get(entry.id)?.[language] === entry.targetTerm;
-    if (entry.id === 61 && language === "es-AR" && /^básquet$/iu.test(entry.targetTerm)) {
-      const form = [...target.matchAll(phrasePattern("b\xE1squetbol", matchCase))][0];
-      if (form) return form;
-    }
     if (language === "es-AR" && [293, 819].includes(entry.id) && /^(?:manga|partida)$/iu.test(entry.targetTerm)) {
       const form = [...target.matchAll(phrasePattern("partido", matchCase))][0] || [...target.matchAll(phrasePattern("partidos", matchCase))][0];
       if (form) return form;

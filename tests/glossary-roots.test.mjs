@@ -88,3 +88,10 @@ for (const [language, term, valid, invalid] of [
 assert.ok(glossaryRootPattern(deriveGlossaryRoot("o'yin", "uz"), "o'yin", "uz").test("o‘yinda"));
 
 console.log("Glossary root tests passed");
+
+const basketball = { id: 9001, terms: { "en-GB": "basketball", "es-AR": "básquet" }, roots: { "es-AR": "básquet" } };
+for (const [word, warnings] of [["básquet", 0], ["básquetbol", 0], ["béisbol", 1], ["básquetbolista", 1]]) {
+  assert.equal(checkGlossary("Basketball Betting", `Apuestas de ${word}`, "en", "es-AR", [basketball]).length, warnings);
+}
+assert.equal(checkGlossary("Basketball Betting", "Apuestas de básquetbol", "en", "es-AR",
+  [{ ...basketball, roots: { "es-AR": "" } }]).length, 1);

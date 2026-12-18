@@ -184,12 +184,6 @@ function targetTermMatch(target, entry, language, matchCase) {
   // A published replacement must supersede the alternatives curated for the
   // original workbook entry; otherwise a removed translation could still pass.
   const usesDefaultTerm = DEFAULT_TERMS_BY_ID.get(entry.id)?.[language] === entry.targetTerm;
-  // The shared Argentine glossary uses “básquet”; the approved SEO text uses
-  // the equally standard full form “básquetbol”. Keep this scoped to that term.
-  if (entry.id === 61 && language === "es-AR" && /^básquet$/iu.test(entry.targetTerm)) {
-    const form = [...target.matchAll(phrasePattern("básquetbol", matchCase))][0];
-    if (form) return form;
-  }
   if (language === "es-AR" && [293, 819].includes(entry.id) && /^(?:manga|partida)$/iu.test(entry.targetTerm)) {
     const form = [...target.matchAll(phrasePattern("partido", matchCase))][0] ||
       [...target.matchAll(phrasePattern("partidos", matchCase))][0];
