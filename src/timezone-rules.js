@@ -5,13 +5,13 @@ const SOURCE_LANGUAGE = Object.freeze({ uk: "ru" });
 export const TIMEZONE_ZONES = Object.freeze({
   en: "Europe/London", ru: "Europe/Moscow", es: "Europe/Madrid", "es-AR": "America/Argentina/Buenos_Aires",
   "uz-Cyrl": "Asia/Tashkent", "uz-Latn": "Asia/Tashkent", uk: "Europe/Kyiv", mn: "Asia/Ulaanbaatar",
-  da: "Europe/Copenhagen", "pt-BR": "America/Sao_Paulo", az: "Asia/Baku"
+  da: "Europe/Copenhagen", "pt-BR": "America/Sao_Paulo", az: "Asia/Baku", hr: "Europe/Zagreb"
 });
 export function defaultTimezoneZone(code) {
   return LANGUAGE_PROFILES[code]?.defaultTimezoneZone ?? TIMEZONE_ZONES[code] ?? "Etc/UTC";
 }
 const DEFAULT_OFFSETS = Object.freeze({ en: 0, ru: 180, es: 60, "es-AR": -180,
-  "uz-Cyrl": 300, "uz-Latn": 300, uk: 120, mn: 480, da: 60, "pt-BR": -180, az: 240 });
+  "uz-Cyrl": 300, "uz-Latn": 300, uk: 120, mn: 480, da: 60, "pt-BR": -180, az: 240, hr: 60 });
 function fixedDefault(code) {
   return { mode: "fixed", label: code === "ru" ? "МСК" : "GMT",
     offsetMinutes: DEFAULT_OFFSETS[code] ?? seasonalOffsetMinutes(defaultTimezoneZone(code), Date.UTC(2026, 11, 8, 12)) ?? 0 };

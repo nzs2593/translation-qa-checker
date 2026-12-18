@@ -1,6 +1,6 @@
 export const CROWDIN_LANGUAGES = Object.freeze({
   engb: "en", en: "en", ru: "ru", uk: "uk", az: "az", da: "da", mn: "mn",
-  es: "es", esar: "es-AR", ptbr: "pt-BR", uz: "uz-Latn", uzb: "uz-Cyrl"
+  es: "es", esar: "es-AR", ptbr: "pt-BR", uz: "uz-Latn", uzb: "uz-Cyrl", hr: "hr"
 });
 
 export function editorLanguages(pathname) {

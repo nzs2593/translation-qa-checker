@@ -51,6 +51,11 @@ export const BASE_LANGUAGE_PROFILES = Object.freeze({
     label: "Azerbaijani", dateOrder: "DMY", dateFormat: "DD.MM.YYYY", dateSeparator: ".", decimal: ",", grouping: "nbsp", percentSpace: false,
     quoteStyle: "double", currencyPlacement: "suffix", currencySpace: " ", defaultTimezone: null,
     currencyRules: { "€": { placement: "suffix", space: "nbsp" }, "$": { placement: "suffix", space: "nbsp" }, "₽": { placement: "suffix", space: "nbsp" } }
+  },
+  "hr": {
+    label: "Croatian", dateOrder: "DMY", dateFormat: "D. M. YYYY.", dateSeparator: ".", decimal: ",", grouping: ".", percentSpace: true,
+    quoteStyle: "croatian", currencyPlacement: "suffix", currencySpace: " ", defaultTimezone: null, defaultTimezoneZone: "Europe/Zagreb",
+    currencyRules: { "€": { placement: "suffix", space: "nbsp" }, "EUR": { placement: "suffix", space: " " }, "HRK": { placement: "suffix", space: " " }, "USD": { placement: "suffix", space: " " } }
   }
 });
 
@@ -63,7 +68,7 @@ export function validLanguageProfile(profile) {
     !["DMY", "MDY", "YMD"].includes(profile.dateOrder) || typeof profile.dateFormat !== "string" || profile.dateFormat.length > 30 ||
     !["/", ".", "-"].includes(profile.dateSeparator) || ![".", ","].includes(profile.decimal) ||
     ![".", ",", "nbsp", " "].includes(profile.grouping) || profile.grouping === profile.decimal ||
-    typeof profile.percentSpace !== "boolean" || ![null, "guillemets", "uk-single", "double", "curly-double"].includes(profile.quoteStyle) ||
+    typeof profile.percentSpace !== "boolean" || ![null, "guillemets", "uk-single", "double", "curly-double", "croatian"].includes(profile.quoteStyle) ||
     !["prefix", "suffix"].includes(profile.currencyPlacement) || !["", " ", "nbsp"].includes(profile.currencySpace) ||
     !(profile.defaultTimezone === null || typeof profile.defaultTimezone === "string" && profile.defaultTimezone.length <= 30) ||
     !(profile.defaultTimezoneZone == null || typeof profile.defaultTimezoneZone === "string" && /^[A-Za-z_]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?$/u.test(profile.defaultTimezoneZone)) ||

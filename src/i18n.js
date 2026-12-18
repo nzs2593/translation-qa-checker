@@ -20,7 +20,7 @@ const UI = {
     manualProfile: "Manual profile",
     detected: "Detected",
     supportedProfiles: "Supported profiles",
-    profilesCount: "11 language profiles",
+    profilesCount: "12 language profiles",
     targetReview: "TARGET REVIEW",
     issues: "ISSUES",
     reviewFindings: "Review findings",
@@ -141,7 +141,7 @@ const UI = {
     manualProfile: "Профиль выбран вручную",
     detected: "Определён",
     supportedProfiles: "Доступные профили",
-    profilesCount: "11 языковых профилей",
+    profilesCount: "12 языковых профилей",
     targetReview: "ПРОВЕРКА ПЕРЕВОДА",
     issues: "ОШИБКИ",
     reviewFindings: "Результаты проверки",
@@ -249,7 +249,7 @@ export const PROFILE_LABELS = Object.freeze({
   ru: {
     en: "Английский", ru: "Русский", es: "Испанский", "es-AR": "Аргентинский испанский",
     "uz-Cyrl": "Узбекский (кириллица)", "uz-Latn": "Узбекский (латиница)", uk: "Украинский",
-    mn: "Монгольский", da: "Датский", "pt-BR": "Бразильский португальский", az: "Азербайджанский"
+    mn: "Монгольский", da: "Датский", "pt-BR": "Бразильский португальский", az: "Азербайджанский", hr: "Хорватский"
   }
 });
 

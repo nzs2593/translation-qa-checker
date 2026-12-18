@@ -6,6 +6,7 @@ const WORDS = {
   "pt-BR": ["o", "a", "os", "as", "que", "para", "com", "pagamento", "olá", "obrigado"],
   da: ["og", "det", "den", "til", "med", "ikke", "betaling", "hej", "tak"],
   az: ["və", "bu", "üçün", "ilə", "olan", "ödəniş", "salam", "təşəkkür"],
+  hr: ["i", "je", "se", "za", "koji", "koje", "kladite", "oklada", "hendikep", "natjecatelja"],
   "uz-Latn": ["va", "bu", "uchun", "bilan", "to'lov", "to‘lov", "salom", "rahmat"],
   ru: ["и", "это", "для", "с", "платёж", "оплата", "должен"],
   uk: ["і", "це", "для", "з", "платіж", "оплата", "повинен"],
@@ -22,6 +23,7 @@ const SPECIALS = {
   "pt-BR": /[ãõç]/giu,
   da: /[æøå]/giu,
   az: /[əğıöşü]/giu,
+  hr: /[čćđšž]/giu,
   "uz-Latn": /(?:[oOgG][ʻʼ‘’])/gu
 };
 
@@ -47,7 +49,7 @@ export function detectLanguage(text) {
     scores.ru += 1; scores.uk += 1; scores["uz-Cyrl"] += 1; scores.mn += 1;
   }
   if (/[a-z]/iu.test(normalized)) {
-    scores.en += 1; scores.es += 1; scores["pt-BR"] += 1; scores.da += 1; scores.az += 1; scores["uz-Latn"] += 1;
+    scores.en += 1; scores.es += 1; scores["pt-BR"] += 1; scores.da += 1; scores.az += 1; scores["uz-Latn"] += 1; scores.hr += 1;
   }
   if (/\bAR\$\s*\d/iu.test(text) || /\b(?:depositá|hacé|volvé|completá|apurate|llevate|recibí|obtené|podés|tenés)\b/iu.test(normalized)) {
     scores["es-AR"] = scores.es + 12;

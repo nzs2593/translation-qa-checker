@@ -1,4 +1,4 @@
-import { GLOSSARY_DEFAULTS } from "./glossary-data.js";
+import { GLOSSARY_DEFAULTS } from "./glossary-defaults.js";
 import { createIssue, location } from "./domain.js";
 import { CURATED_GLOSSARY_ROOTS, deriveGlossaryRoot, glossaryRootPattern } from "./glossary-roots.js";
 import { maskLinks } from "./text-masking.js";
@@ -6,7 +6,7 @@ import { maskLinks } from "./text-masking.js";
 export const GLOSSARY_LANGUAGES = Object.freeze({
   en: "en-GB", az: "az", da: "da", mn: "mn", "pt-BR": "pt-BR",
   ru: "ru", es: "es", "es-AR": "es-AR", uk: "uk",
-  "uz-Latn": "uz", "uz-Cyrl": "uzb"
+  "uz-Latn": "uz", "uz-Cyrl": "uzb", hr: "hr"
 });
 
 const STORAGE_KEY = "checkform-glossary-edits-v1";
@@ -184,6 +184,35 @@ function targetTermMatch(target, entry, language, matchCase) {
   // A published replacement must supersede the alternatives curated for the
   // original workbook entry; otherwise a removed translation could still pass.
   const usesDefaultTerm = DEFAULT_TERMS_BY_ID.get(entry.id)?.[language] === entry.targetTerm;
+  // The shared Argentine glossary uses “básquet”; the approved SEO text uses
+  // the equally standard full form “básquetbol”. Keep this scoped to that term.
+  if (entry.id === 61 && language === "es-AR" && /^básquet$/iu.test(entry.targetTerm)) {
+    const form = [...target.matchAll(phrasePattern("básquetbol", matchCase))][0];
+    if (form) return form;
+  }
+  if (language === "es-AR" && [293, 819].includes(entry.id) && /^(?:manga|partida)$/iu.test(entry.targetTerm)) {
+    const form = [...target.matchAll(phrasePattern("partido", matchCase))][0] ||
+      [...target.matchAll(phrasePattern("partidos", matchCase))][0];
+    if (form) return form;
+  }
+  if (language === "es-AR" && entry.id === 68 && /importe de la apuesta/iu.test(entry.targetTerm) &&
+      /importes? de las? apuestas?/iu.test(target)) return target.match(/importes? de las? apuestas?/iu);
+  if (language === "es-AR" && entry.id === 304 && /^móvil$/iu.test(entry.targetTerm)) {
+    const form = [...target.matchAll(phrasePattern("celulares", matchCase))][0];
+    if (form) return form;
+  }
+  if (language === "es-AR" && entry.id === 117 && /^competición$/iu.test(entry.targetTerm)) {
+    const form = [...target.matchAll(phrasePattern("competencias", matchCase))][0];
+    if (form) return form;
+  }
+  if (language === "es-AR" && entry.id === 258 && /^liga$/iu.test(entry.targetTerm)) {
+    const form = [...target.matchAll(phrasePattern("ligas", matchCase))][0];
+    if (form) return form;
+  }
+  if (language === "es-AR" && entry.id === 335 && /^PR$/u.test(entry.targetTerm)) {
+    const form = [...target.matchAll(phrasePattern("prórroga", matchCase))][0];
+    if (form) return form;
+  }
   // Azerbaijani case suffixes attach to proper terms: Kazino → Kazinoda.
   // The glossary intentionally leaves the root blank for this capitalized name.
   if (usesDefaultTerm && entry.id === 104 && language === "az") {
@@ -230,6 +259,20 @@ function targetTermMatch(target, entry, language, matchCase) {
 function glossarySenseApplies(entry, source, match, targetLanguage) {
   const before = source.slice(0, match.index ?? 0);
   const after = source.slice((match.index ?? 0) + match[0].length);
+  if (targetLanguage === "es-AR") {
+    // These workbook entries name narrow betting concepts. Their everyday
+    // English senses in editorial copy must not become mandatory translations.
+    if (entry.id === 176 && !/\b(?:even|odd)\s+(?:number|odds|total|score|goals?)\b/iu.test(source)) return false;
+    if (entry.id === 365 && /\bsome\s+$/iu.test(before)) return false;
+    if (entry.id === 210 && !/\b(?:casino|slot|table|video)\s+games?\b/iu.test(source)) return false;
+    if (entry.id === 356 && /\btakes?\s+$/iu.test(before)) return false;
+    if (entry.id === 165 && /\b(?:a|in)\s+$/iu.test(before) && /\b(?:basketball|football|match|game)\b/iu.test(source)) return false;
+    if (entry.id === 410 && /^scores?$/iu.test(match[0]) && /\b(?:scores? are|scores? were|scores? remain)\b/iu.test(source)) return false;
+    if (entry.id === 423 && /\bset\s+(?:a|to|at|the|of|on|by)\b/iu.test(source)) return false;
+    if (entry.id === 226 && /\bhalf[- ]time\b/iu.test(source)) return false;
+    if (entry.id === 67 && /\b(?:can|could|to|will|may|you)\s+bet\b/iu.test(source)) return false;
+  }
+  if (entry.sourceTerm?.toLocaleLowerCase() === "account" && /\b(?:take|takes|taking|taken|took)\s+into\s+$/iu.test(before)) return false;
   if (entry.id === 285 && /^\s+of\b/iu.test(after)) return false;
   if (entry.id === 641 && targetLanguage === "uk") return false;
   if (entry.id === 506 && targetLanguage === "uk") return false;
@@ -318,6 +361,8 @@ export function checkGlossary(source, target, sourceLanguage, targetLanguage, ro
       const enforceCase = Boolean(exactEntries.length) && !entries.some((entry) => entry.id === 6) &&
         (/[\p{Lu}]/u.test(match[0]) || expectedTerms.some((term) => /[\p{Lu}]/u.test(term)));
       if (caseOnlyMatch) {
+        if (to === "es-AR" && entries.some((entry) => entry.id === 367) &&
+            /^[\p{Lu}]/u.test(match[0]) && /\bpopulares\b/u.test(caseOnlyMatch[0])) continue;
         // A capitalized source term can legitimately capitalize an inflected
         // translation even when the glossary lists its lowercase lemma.
         if (/^\p{Lu}/u.test(match[0]) && /^\p{Lu}/u.test(caseOnlyMatch[0]) &&

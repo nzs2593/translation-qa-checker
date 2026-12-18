@@ -4,6 +4,7 @@ const SUFFIXES = Object.freeze({
   "en-GB": ["s", "es"],
   az: ["ı", "i", "u", "ü", "ın", "in", "un", "ün", "a", "ə", "da", "də", "dan", "dən", "la", "lə", "lı", "li", "lu", "lü", "lar", "lər", "ları", "ləri", "nın", "nin", "nun", "nün", "sı", "si", "su", "sü", "ya", "yə", "nda", "ndə", "ndan", "ndən", "nı", "ni", "nu", "nü", "nıza", "nizə", "ınıza", "inizə", "una", "ünə", "ımız", "imiz", "ınız", "iniz", "unuz", "ünüz"],
   da: ["s", "e", "er", "en", "et", "ene", "erne", "ens", "ets"],
+  hr: ["a", "e", "i", "o", "u", "om", "em", "ima", "ama", "ovi", "ove", "ova", "ovima", "og", "oga", "oj", "ih", "im", "ju", "jem", "ja", "je", "jemu"],
   mn: ["ын", "ийн", "ы", "ий", "д", "т", "аар", "ээр", "аас", "ээс", "ууд", "үүд", "уудын", "үүдийн"],
   "pt-BR": ["s", "es"],
   ru: ["а", "я", "ы", "и", "е", "у", "ю", "о", "й", "ь", "ью", "ок", "ой", "ей", "ом", "ем", "ов", "ев", "ам", "ям", "ах", "ях", "ами", "ями", "ого", "ому", "ему", "ыми", "ими", "ым", "им", "ый", "ий", "ая", "яя", "ое", "ее", "ые", "ие", "ых", "их", "ую", "юю", "ть", "ет", "ют", "ут", "ла", "ли"],
@@ -31,10 +32,17 @@ export const CURATED_GLOSSARY_ROOTS = Object.freeze({
 
 export function deriveGlossaryRoot(term, language) {
   const uzbek = language === "uz" || language === "uzb";
-  if (!SUFFIXES[language] || !(uzbek ? UZBEK_LOWERCASE_PHRASE : LOWERCASE_PHRASE).test(String(term ?? ""))) return "";
+  const candidate = language === "hr" ? String(term ?? "").toLocaleLowerCase("hr") : String(term ?? "");
+  if (!SUFFIXES[language] || !(uzbek ? UZBEK_LOWERCASE_PHRASE : LOWERCASE_PHRASE).test(candidate)) return "";
+  term = candidate;
   const words = term.split(/[ \u00a0-]/u);
   const last = words.at(-1);
   if (last.length < (words.length > 1 ? 4 : language === "az" ? 4 : 5)) return "";
+  if (language === "hr") {
+    return term.split(/([ \u00a0-]+)/u).map((word) =>
+      word.length >= 5 && /^[\p{Ll}]+$/u.test(word) && /[aeiou]$/u.test(word)
+        ? word.slice(0, -1) : word).join("");
+  }
   if (language === "ru" || language === "uk") {
     return term.split(/([ \u00a0-]+)/u).map((word) => {
       if (word.length < 5 || !/^[\p{Ll}]+$/u.test(word)) return word;
@@ -96,6 +104,19 @@ export function glossaryRootPattern(root, term, language, matchCase = false) {
         ? (word.includes("-") ? "-" : "\\s+")
         : word.length < 4 && word === terms[index] ? escapeWord(word)
           : `${escapeWord(word)}(?:${suffixes}){${word === terms[index] ? 0 : 1},1}`);
+      return new RegExp(`(?<![\\p{L}\\p{N}])${words.join("")}(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
+    }
+  }
+  if (language === "hr" && /[ \u00a0-]/u.test(root)) {
+    const roots = root.split(/([ \u00a0-]+)/u);
+    const terms = term.split(/([ \u00a0-]+)/u);
+    if (roots.length === terms.length) {
+      const words = roots.map((word, index) => {
+        if (index % 2) return word.includes("-") ? "-" : "\\s+";
+        const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (word.length < 4) return escapedWord;
+        return `${escapedWord}(?:${suffixes}){${word === terms[index] ? 0 : 1},1}`;
+      });
       return new RegExp(`(?<![\\p{L}\\p{N}])${words.join("")}(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
     }
   }

@@ -7,11 +7,12 @@ const MONTHS = {
   ru: "января февраля марта апреля мая июня июля августа сентября октября ноября декабря",
   pt: "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro",
   da: "januar februar marts april maj juni juli august september oktober november december",
-  uk: "січня лютого березня квітня травня червня липня серпня вересня жовтня грудня"
+  uk: "січня лютого березня квітня травня червня липня серпня вересня жовтня грудня",
+  hr: "siječnja veljače ožujka travnja svibnja lipnja srpnja kolovoza rujna listopada studenoga prosinca"
 };
 const MONTH_MAP = Object.fromEntries(Object.entries(MONTHS).flatMap(([language, words]) => words.split(" ").map((word, index) => [`${language}:${word}`, index + 1])));
 const MONTH_WORDS = Object.values(MONTHS).join("|").replaceAll(" ", "|");
-const DATE_RE = new RegExp(`(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})|(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{2,4})|(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:de\\s+)?(${MONTH_WORDS})(?:\\s+(?:de|of))?\\s+(\\d{4})`, "giu");
+const DATE_RE = new RegExp(`(\\d{4})[-/.]\\s*(\\d{1,2})[-/.]\\s*(\\d{1,2})|(\\d{1,2})[-/.]\\s*(\\d{1,2})[-/.]\\s*(\\d{2,4})\\.?|(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s+(?:de\\s+)?(${MONTH_WORDS})(?:\\s+(?:de|of))?\\s+(\\d{4})\\.?`, "giu");
 const TIME_RE = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?\s*(?:(?:-[\p{L}]+)\s*)?(?:(GMT|UTC|MSK|МСК)(?:\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?)?)?/giu;
 
 function parseTimezone(zone, sign, hours = "0", minutes = "0") {
@@ -99,7 +100,8 @@ function nearbyDate(text, time, dates, used, times) {
 
 export function parseTemporals(text, profile = {}) {
   const dates = [...text.matchAll(DATE_RE)];
-  const times = [...text.matchAll(TIME_RE)];
+  const clockText = profile.language === "hr" ? text.replace(/(?<!\d)([01]?\d|2[0-3])\.([0-5]\d)\.([0-5]\d)(?!\d)/gu, "$1:$2:$3") : text;
+  const times = [...clockText.matchAll(TIME_RE)];
   const used = new Set();
   const result = times.map((time) => {
     const index = nearbyDate(text, time, dates, used, times);

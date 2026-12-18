@@ -17,7 +17,7 @@ const SCORE_RE = /\b\d{1,3}\s*[-:]\s*\d{1,3}\b/g;
 const MALFORMED_DATE_RE = /\b(?:\d{1,2}[-/.]\d{1,2}[-/.]\d{5,}|\d{4}[-/.]\d{1,2}[-/.]\d{3,})\b/g;
 const DATE_SHAPE_RE = /\b\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b/g;
 const ATTACHED_NUMBER_WORD_RE = /(?:\b\d+(?:[.,]\d+)?[\p{Ll}][\p{L}]*\b|\b[\p{Ll}][\p{L}]*\d+(?:[.,]\d+)?\b)/gu;
-const CURRENCY_RE = /ARS\$|AR\$|US\$|R\$|[€$£₽₮₼]|(?<![\w])(USD|EUR|GBP|RUB|UAH|KZT|MNT|AZN|UZS|BRL|BYN|CLP|kr\.)(?![\w])/gi;
+const CURRENCY_RE = /ARS\$|AR\$|US\$|R\$|[€$£₽₮₼]|(?<![\w])(USD|EUR|GBP|RUB|UAH|KZT|MNT|AZN|UZS|BRL|BYN|CLP|HRK|kr\.)(?![\w])/gi;
 
 function compareTokens(source, target, regex, issue) {
   const sourceTokens = [...source.matchAll(regex)].map((m) => m[0]);
@@ -59,6 +59,9 @@ function normalizeNumber(token, profile) {
 
 function numberTokens(text, profile) {
   const masked = maskLinks(text)
+    .replace(/(?<!\d)\d{1,2}\.\s*\d{1,2}\.\s*\d{2,4}\.?/gu, (token) => " ".repeat(token.length))
+    .replace(/(?<!\d)\d{1,2}\.\s+(?:siječnja|veljače|ožujka|travnja|svibnja|lipnja|srpnja|kolovoza|rujna|listopada|studenoga|prosinca)\s+\d{4}\.?/giu,
+      (token) => " ".repeat(token.length))
     .replace(TEMPORAL_TOKEN_RE, (token) => " ".repeat(token.length))
     .replace(/(?:GMT|UTC|MSK|МСК)\s*[+\-−]\s*\d{1,2}(?::?\d{2})?/giu,
       (token) => " ".repeat(token.length))
@@ -71,11 +74,12 @@ function numberTokens(text, profile) {
   }));
 }
 
-function shouldCompareTerminalPunctuation(source, target) {
+function shouldCompareTerminalPunctuation(source, target, targetProfile = {}) {
   const sourceText = source.trim();
   const targetText = target.trim();
   const sourceTerminal = sourceText.match(/[.!?]$/)?.[0] ?? "";
   const targetTerminal = targetText.match(/[.!?]$/)?.[0] ?? "";
+  if (targetProfile.locale === "hr" && targetTerminal === "." && /\d{1,2}\.\s*\d{1,2}\.\s*\d{2,4}\.$/u.test(targetText)) return false;
   if (Boolean(sourceTerminal) === Boolean(targetTerminal)) return false;
 
   // Short headings and FAQ labels are not sentence-level punctuation pairs.
@@ -296,7 +300,7 @@ function coreChecks(source, target, sourceProfile, targetProfile, includePunctua
   if (targetProfile.language === "es") issues.push(...spanishExclamationMarkChecks(target));
   issues.push(...compareTokens(source, target, PLACEHOLDER_RE, { error_type: "PLACEHOLDER_MISMATCH", pool: "Placeholders", severity: "Major", explanation: "A placeholder is missing or changed in the target." }));
   issues.push(...compareMaskedPlaceholders(source, target));
-  if (includePunctuation && shouldCompareTerminalPunctuation(source, target) && !spanishQuestionIssues.length) {
+  if (includePunctuation && shouldCompareTerminalPunctuation(source, target, targetProfile) && !spanishQuestionIssues.length) {
     issues.push(createIssue({ error_type: "PUNCTUATION_MISMATCH", pool: "Punctuation", severity: "Minor", location_in_source: location(Math.max(source.trim().length - 1, 0), source.trim().length), location_in_target: location(Math.max(target.length - 1, 0), target.length), explanation: "Terminal punctuation differs between source and target." }));
   }
   return issues;
@@ -370,6 +374,11 @@ function addNumberFormatChecks(source, target, sourceProfile, targetProfile, iss
     const ambiguous = new RegExp(`^\\d{1,3}${targetProfile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\d{3}$`, "u").test(token.raw);
     const sourceShowsInteger = sourceTokens.some((item) => item.normalized === token.raw.replace(/\D/gu, ""));
     if (ambiguous && !sourceShowsInteger) continue;
+    // Betting handicaps, totals and odds are often displayed with a decimal
+    // point in Croatian even though ordinary numbers use a decimal comma.
+    if (["hr", "es-AR"].includes(targetProfile.locale) && /^\d+\.\d{1,2}$/u.test(token.raw) &&
+        sourceTokens.some((item) => item.raw === token.raw) &&
+        /\b(?:handicap|hándicap|hendikep|total|zbroj|odds|koeficijent|asian|azijski)\b/iu.test(`${source} ${target}`)) continue;
     if (ambiguous && sourceShowsInteger || !validGroupedNumber(token.raw, targetProfile)) {
       issues.push(createIssue({ error_type: "NUMBER_FORMAT", pool: "Numbers", severity: "Minor", location_in_target: location(token.index, token.index + token.raw.length), explanation: `Use ${targetProfile.grouping === "nbsp" ? "a non-breaking space" : `“${targetProfile.grouping}”`} between digit groups; group values from ${groupingMinimum(targetProfile)} digits.` }));
     }
@@ -377,11 +386,11 @@ function addNumberFormatChecks(source, target, sourceProfile, targetProfile, iss
 }
 
 function addPercentageChecks(target, targetProfile, issues) {
-  const match = target.match(/\d(?:[\d.,\u00a0 ]*)[ \t]*%/);
+  const match = target.match(/\d(?:[\d.,\u00a0 ]*)[ \t\u00a0]*%/);
   if (!match) return;
   const percentIndex = match[0].lastIndexOf("%");
-  const actualSpace = match[0].slice(0, percentIndex).match(/[ \t]+$/)?.[0] ?? "";
-  const expectedSpace = targetProfile.percentSpace ? " " : "";
+  const actualSpace = match[0].slice(0, percentIndex).match(/[ \t\u00a0]+$/)?.[0] ?? "";
+  const expectedSpace = targetProfile.locale === "hr" ? "\u00a0" : targetProfile.percentSpace ? " " : "";
   if (actualSpace !== expectedSpace) issues.push(createIssue({ error_type: "PERCENTAGE_FORMAT", pool: "Percentage", severity: "Minor", location_in_target: location(match.index, match.index + match[0].length), explanation: `The percentage sign should be placed ${targetProfile.percentSpace ? "after a space" : "without a space"}.` }));
 }
 
@@ -390,7 +399,8 @@ function currencyRule(profile, marker) {
 }
 
 function canonicalCurrency(marker) {
-  return marker.toUpperCase() === "ARS$" ? "AR$" : marker.toUpperCase();
+  const upper = marker.toUpperCase();
+  return ({ "ARS$": "AR$", "€": "EUR", "£": "GBP", "₽": "RUB", "₼": "AZN", "₮": "MNT" })[upper] ?? upper;
 }
 
 function sameCurrency(sourceMarker, targetMarker, sourceProfile) {
@@ -494,6 +504,7 @@ function addQuotationChecks(target, targetProfile, issues) {
   }
   const invalid = targetProfile.quoteStyle === "guillemets" ? target.match(/["“”]/)
     : targetProfile.quoteStyle === "double" ? target.match(/[«»“”]/)
+      : targetProfile.quoteStyle === "croatian" ? target.match(/[«»]/)
       : targetProfile.quoteStyle === "curly-double" ? target.match(/[«»"]/)
         : target.match(/"/);
   if (invalid) issues.push(createIssue({ error_type: "QUOTATION_STYLE", pool: "Punctuation", severity: "Minor", location_in_target: location(invalid.index, invalid.index + invalid[0].length), explanation: "Quotation marks do not follow the selected language profile." }));

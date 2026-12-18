@@ -1,8 +1,8 @@
-import { GLOSSARY_DEFAULTS } from "../src/glossary-data.js";
+import { GLOSSARY_DEFAULTS } from "../src/glossary-defaults.js";
 import { BASE_LANGUAGE_PROFILES, LANGUAGE_PROFILES, setSharedLanguageRules, validLanguageProfile } from "../src/profiles.js";
 import { validTimezoneRule } from "../src/timezone-rules.js";
 
-const LANGUAGES = new Set(["az", "da", "mn", "pt-BR", "ru", "es", "es-AR", "uk", "uz", "uzb"]);
+const LANGUAGES = new Set(["az", "da", "mn", "pt-BR", "ru", "es", "es-AR", "uk", "uz", "uzb", "hr"]);
 const ALLOWED_ORIGIN = "https://nzs2593.github.io";
 const ROOT_PATTERN = /^[\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*(?:[ \u00a0-][\p{L}]+(?:['’ʻʼ‘][\p{L}]+)*){0,3}$/u;
 const BASE_ROWS = new Map(GLOSSARY_DEFAULTS.map((row) => [row.id, row]));

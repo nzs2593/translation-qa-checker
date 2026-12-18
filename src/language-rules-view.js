@@ -4,7 +4,7 @@ import { profileLabel, t } from "./i18n.js";
 const $ = (id) => document.getElementById(id);
 const ZONES = { en: "Europe/London", ru: "Europe/Moscow", es: "Europe/Madrid", "es-AR": "America/Argentina/Buenos_Aires",
   "uz-Cyrl": "Asia/Tashkent", "uz-Latn": "Asia/Tashkent", uk: "Europe/Kyiv", mn: "Asia/Ulaanbaatar",
-  da: "Europe/Copenhagen", "pt-BR": "America/Sao_Paulo", az: "Asia/Baku" };
+  da: "Europe/Copenhagen", "pt-BR": "America/Sao_Paulo", az: "Asia/Baku", hr: "Europe/Zagreb" };
 const FIELDS = { label: "language-rule-label", dateOrder: "language-rule-date-order", dateFormat: "language-rule-date-format",
   dateSeparator: "language-rule-date-separator", decimal: "language-rule-decimal", grouping: "language-rule-grouping",
   percentSpace: "language-rule-percent", quoteStyle: "language-rule-quotes", currencyPlacement: "language-rule-currency-placement",
@@ -71,10 +71,10 @@ export function initLanguageRulesView({ getLocale, onChange = () => {} }) {
         profile.dateOrder === "MDY" ? `03${profile.dateSeparator}17${profile.dateSeparator}2026` : `17${profile.dateSeparator}03${profile.dateSeparator}2026`;
       const currencySpace = profile.currencySpace === "nbsp" ? "\u00a0" : profile.currencySpace;
       const money = profile.currencyPlacement === "prefix" ? `€${currencySpace}100` : `100${currencySpace}€`;
-      const quote = { guillemets: "«…»", "uk-single": "‘…’", double: '"…"', "curly-double": "“…”" }[profile.quoteStyle] ?? "—";
+      const quote = { guillemets: "«…»", "uk-single": "‘…’", double: '"…"', "curly-double": "“…”", croatian: "„…”" }[profile.quoteStyle] ?? "—";
       const editor = sharedData?.lastEditors?.[code];
       for (const value of [`${profileLabel(locale, code, profile.label)} (${code})`, `${profile.dateFormat}\n${date}`,
-        `12${profile.decimal}35 · 12${group}345`, money, `25${profile.percentSpace ? " " : ""}%`, quote,
+        `12${profile.decimal}35 · 12${group}345`, money, `25${code === "hr" ? "\u00a0" : profile.percentSpace ? " " : ""}%`, quote,
         `${editor ? `Изменил: ${editor.actor}\n` : ""}${Object.keys(profile.currencyRules ?? {}).length} исключений для валют`]) {
         const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
       }
