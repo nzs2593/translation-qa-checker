@@ -353,6 +353,14 @@ function groupingMinimum(profile) { return profile.grouping === "nbsp" ? 5 : 4; 
 
 function validGroupedNumber(raw, profile, strictDecimal = false) {
   if (/[Kk]$/u.test(raw)) return true;
+  // Croatian prose also allows space grouping, starting at five digits.
+  // Amounts use the currency format (period groups) below.
+  if (profile.locale === "hr" && profile.grouping === "." && profile.decimal === "," && !strictDecimal) {
+    if (/^\d{4}(?:,\d{1,3})?$/u.test(raw)) return true;
+    if (/^\d{1,3}(?:[ \u00a0]\d{3})+(?:,\d{1,3})?$/u.test(raw)) {
+      return raw.split(",")[0].replace(/\s/gu, "").length >= 5;
+    }
+  }
   const grouping = profile.grouping === "nbsp" ? "\u00a0" : profile.grouping;
   const escapedGrouping = grouping.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const escapedDecimal = profile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

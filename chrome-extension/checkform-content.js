@@ -1465,6 +1465,12 @@
   }
   function validGroupedNumber(raw, profile, strictDecimal = false) {
     if (/[Kk]$/u.test(raw)) return true;
+    if (profile.locale === "hr" && profile.grouping === "." && profile.decimal === "," && !strictDecimal) {
+      if (/^\d{4}(?:,\d{1,3})?$/u.test(raw)) return true;
+      if (/^\d{1,3}(?:[ \u00a0]\d{3})+(?:,\d{1,3})?$/u.test(raw)) {
+        return raw.split(",")[0].replace(/\s/gu, "").length >= 5;
+      }
+    }
     const grouping = profile.grouping === "nbsp" ? "\xA0" : profile.grouping;
     const escapedGrouping = grouping.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const escapedDecimal = profile.decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
