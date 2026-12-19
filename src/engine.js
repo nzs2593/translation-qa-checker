@@ -439,7 +439,14 @@ function addCurrencyChecks(target, targetProfile, issues) {
       continue;
     }
     const rule = currencyRule(targetProfile, currency[0]);
-    if (!validCurrencyNumber(adjacent.raw, targetProfile)) {
+    const fourDigitAmount = targetProfile.locale === "hr" && targetProfile.decimal === "," &&
+      /^\d[. \u00a0]?\d{3}(?:,\d{1,2})?$/u.test(adjacent.raw);
+    if (fourDigitAmount && /[. \u00a0]/u.test(adjacent.raw)) {
+      const expected = adjacent.raw.replace(/[. \u00a0]/u, "") + (rule.space === "nbsp" ? "\u00a0" : rule.space) + currency[0];
+      issues.push(createIssue({ error_type: "CURRENCY_NUMBER_FORMAT", pool: "Currency", severity: "Minor",
+        location_in_target: location(adjacent.index, adjacent.index + adjacent.raw.length),
+        currency: { expected, space: rule.space }, explanation: "Write four-digit Croatian amounts without grouping." }));
+    } else if (!fourDigitAmount && !validCurrencyNumber(adjacent.raw, targetProfile)) {
       issues.push(createIssue({ error_type: "CURRENCY_NUMBER_FORMAT", pool: "Currency", severity: "Minor", location_in_target: location(adjacent.index, adjacent.index + adjacent.raw.length), explanation: "The amount does not use the target language's decimal and thousands separators." }));
     }
     const numberBefore = adjacent.index + adjacent.raw.length <= currencyStart;

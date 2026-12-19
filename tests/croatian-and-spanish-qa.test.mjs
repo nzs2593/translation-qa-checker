@@ -44,10 +44,13 @@ test("Argentine basketball editorial copy is not flagged as glossary terminology
 
 test("Croatian prose and currency have distinct grouping conventions", () => {
   for (const [source, target] of [["1,234", "1234"], ["1,234", "1.234"], ["12,345", "12 345"],
-      ["12,345.50", "12.345,50"], ["€1,000", "1.000 EUR"]]) {
+      ["12,345.50", "12.345,50"], ["€1,000", "1000 EUR"], ["€9,999.50", "9999,50 EUR"], ["€10,000", "10.000 EUR"]]) {
     assert.deepEqual(issues(source, target, "hr"), []);
   }
   assert.ok(issues("1,234", "1 234", "hr").includes("NUMBER_FORMAT"));
+  for (const formatted of ["1.000 EUR", "1 000 EUR", "1.000,50 EUR"]) {
+    assert.ok(issues("€1,000", formatted, "hr").includes("CURRENCY_NUMBER_FORMAT"));
+  }
   assert.ok(issues("€12,345", "12 345 EUR", "hr").includes("CURRENCY_NUMBER_FORMAT"));
   assert.ok(issues("1,234", "1235", "hr").includes("NUMBER_MISMATCH"));
 });
