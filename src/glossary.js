@@ -209,7 +209,7 @@ function targetTermMatch(target, entry, language, matchCase) {
   // Azerbaijani case suffixes attach to proper terms: Kazino → Kazinoda.
   // The glossary intentionally leaves the root blank for this capitalized name.
   if (usesDefaultTerm && entry.id === 104 && language === "az") {
-    const form = /(?<![\p{L}\p{N}])Kazino(?:-?(?:da|də|dan|dən|ya|yə|nun|nu|nı))?(?![\p{L}\p{N}])/u;
+    const form = /(?<![\p{L}\p{N}])Kazino(?:-?(?:su(?:nda|ndan|na|nun|nu)?|da|də|dan|dən|ya|yə|nun|nu|nı))?(?![\p{L}\p{N}])/u;
     const inflected = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
     if (inflected) return inflected;
   }

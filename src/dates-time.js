@@ -2,6 +2,7 @@ import { createIssue, location } from "./domain.js";
 import { expectedTimezone, formatTimezone } from "./timezone-rules.js";
 
 const MONTHS = {
+  az: "yanvar fevral mart aprel may iyun iyul avqust sentyabr oktyabr noyabr dekabr",
   en: "january february march april may june july august september october november december",
   es: "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre",
   ru: "января февраля марта апреля мая июня июля августа сентября октября ноября декабря",
@@ -13,6 +14,18 @@ const MONTHS = {
 const MONTH_MAP = Object.fromEntries(Object.entries(MONTHS).flatMap(([language, words]) => words.split(" ").map((word, index) => [`${language}:${word}`, index + 1])));
 const MONTH_WORDS = Object.values(MONTHS).join("|").replaceAll(" ", "|");
 const DATE_RE = new RegExp(`(\\d{4})[-/.]\\s*(\\d{1,2})[-/.]\\s*(\\d{1,2})|(\\d{1,2})[-/.]\\s*(\\d{1,2})[-/.]\\s*(\\d{2,4})\\.?|(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s+(?:de\\s+)?(${MONTH_WORDS})(?:\\s+(?:de|of))?\\s+(\\d{4})\\.?`, "giu");
+const writtenDatePatterns = Object.fromEntries(["en", "az"].map(language => {
+  const months = MONTHS[language].split(" ").join("|");
+  const yearSuffix = language === "az" ? "(?:-c[ıiuü]\\s+il)?" : "";
+  return [language, new RegExp('(?<![\\p{L}\\p{N}])(\\d{1,2})(?:st|nd|rd|th)?\\s+(' + months +
+    ')(?!\\p{L})(?:\\s+(\\d{4})(?!\\d)' + yearSuffix + ')?', "giu")];
+}));
+
+export function maskWrittenCalendarDates(text, profile) {
+  const pattern = profile.compareWrittenDays && writtenDatePatterns[profile.language];
+  return pattern ? text.replace(pattern, match => " ".repeat(match.length)) : text;
+}
+
 const TIME_RE = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?\s*(?:(?:-[\p{L}]+)\s*)?(?:(GMT|UTC|MSK|МСК)(?:\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?)?)?/giu;
 
 function parseTimezone(zone, sign, hours = "0", minutes = "0") {
@@ -32,7 +45,7 @@ function resolveDate(match, profile) {
     year += year < 100 ? 2000 : 0;
     [day, month] = profile.dateOrder === "MDY" ? [b, a] : [a, b];
   } else if (match[7]) {
-    day = Number(match[7]); year = Number(match[9]);
+    day = Number(match[7]); year = Number(match[9] ?? 2000);
     const word = match[8].toLowerCase();
     month = MONTH_MAP[`${profile.language ?? "en"}:${word}`] ?? MONTH_MAP[`en:${word}`];
   }
@@ -66,7 +79,7 @@ function makeTemporal(text, dateMatch, timeMatch, profile) {
   utc.setUTCFullYear(base.year, base.month - 1, base.day);
   utc.setUTCHours(hour, minute, second, 0);
   return {
-    raw: text.slice(index, end), index, date,
+    raw: text.slice(index, end), index, date, yearless: Boolean(dateMatch?.[7] && !dateMatch[9]),
     dateLocation: dateMatch ? location(dateMatch.index, dateMatch.index + dateMatch[0].length) : null,
     validDate: validDate(date), validTime, validTimezone, hasTime: Boolean(timeMatch),
     hour, minute, second, timezone, zoneRaw,
@@ -99,7 +112,16 @@ function nearbyDate(text, time, dates, used, times) {
 }
 
 export function parseTemporals(text, profile = {}) {
-  const dates = [...text.matchAll(DATE_RE)];
+  const writtenPattern = profile.compareWrittenDays && writtenDatePatterns[profile.language];
+  const written = writtenPattern ? [...text.matchAll(writtenPattern)] : [];
+  const dates = [...text.matchAll(DATE_RE)].filter(date => !written.some(word => word.index === date.index));
+  for (const match of written) {
+    const date = [match[0]];
+    date.index = match.index;
+    [date[7], date[8], date[9]] = match.slice(1);
+    dates.push(date);
+  }
+  dates.sort((a, b) => a.index - b.index);
   const clockText = profile.language === "hr" ? text.replace(/(?<!\d)([01]?\d|2[0-3])\.([0-5]\d)\.([0-5]\d)(?!\d)/gu, "$1:$2:$3") : text;
   const times = [...clockText.matchAll(TIME_RE)];
   const used = new Set();
@@ -121,6 +143,10 @@ export function parseTemporal(text, profile = {}) {
 function sameMoment(source, target) {
   if (Boolean(source.date) !== Boolean(target.date) || source.hasTime !== target.hasTime) return false;
   if (source.hasTime && Boolean(source.timezone) !== Boolean(target.timezone)) return false;
+  if (source.yearless !== target.yearless) return false;
+  if (source.yearless && target.yearless) {
+    return new Date(source.utcMillis).toISOString().slice(5) === new Date(target.utcMillis).toISOString().slice(5);
+  }
   if (source.date && source.hasTime) return source.utcMillis === target.utcMillis;
   if (source.date) return source.localKey === target.localKey;
   if (source.timezone) {
@@ -199,7 +225,7 @@ export function checkDatesAndTime(source, target, { sourceProfile, targetProfile
     if (!targetItem) return issueFor(sourceItem, null, "DATETIME_MISMATCH", "A source date or time is missing from the target.");
     if (sourceItem.timezone && !targetItem.timezone) return issueFor(sourceItem, targetItem, "TIMEZONE_MISSING", "Timezone is present in the source but missing in the target.");
     if (!sourceItem.timezone && targetItem.timezone) return issueFor(sourceItem, targetItem, "TIMEZONE_EXTRA", "Target adds a timezone that is not present in the source.");
-    const expected = targetTimezoneRule ? expectedTimezone(targetTimezoneRule, sourceItem.timezone, sourceItem.date ? sourceItem.utcMillis : null) : null;
+    const expected = targetTimezoneRule ? expectedTimezone(targetTimezoneRule, sourceItem.timezone, sourceItem.date && !sourceItem.yearless ? sourceItem.utcMillis : null) : null;
     const canonicalTarget = targetItem.timezone ? formatTimezone(targetItem.timezone.name, targetItem.timezone.offsetMinutes) : null;
     const formatIssue = targetItem.timezone && targetItem.zoneRaw !== canonicalTarget
       ? issueFor(sourceItem, targetItem, "TIMEZONE_FORMAT", `Timezone marker must not contain spaces or non-standard characters: use ${canonicalTarget}.`, targetItem.timezoneLocation, { expected: canonicalTarget, actual: targetItem.zoneRaw }) : null;
@@ -229,6 +255,7 @@ export function checkDatesAndTime(source, target, { sourceProfile, targetProfile
         const separator = dateText.includes(".") ? "." : dateText.includes("/") ? "/" : "-";
         const displayDate = (iso) => {
           const [year, month, day] = iso.split("-");
+          if (sourceItem.yearless && targetItem.yearless) return [day, month].join(separator);
           return targetProfile.dateOrder === "MDY" ? [month, day, year].join(separator)
             : targetProfile.dateOrder === "DMY" ? [day, month, year].join(separator) : iso;
         };

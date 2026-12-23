@@ -43,3 +43,21 @@ assert.equal(check("Bet and Get", '"O\'ynang va oling"', "en", "uz-Latn").some(i
 for (const [target, locale] of [["$\u00a010", "pt-BR"], ["1000\u00a0USD", "uz-Cyrl"]]) {
   assert.equal(check("$10", target, "en", locale).some(i => i.error_type === "CURRENCY_FORMAT"), false);
 }
+
+// Azerbaijani Advent campaign: local dates can legitimately be one day ahead.
+const advent = (source, target) => check(source, target, "en", "az").map(issue => issue.error_type);
+assert.deepEqual(advent("25th", "25"), []);
+assert.deepEqual(advent("25th December", "25 dekabr"), []);
+assert.ok(advent("25th December", "25 noyabr").includes("DATE_MISMATCH"));
+for (const [sourceDay, localDay] of [[26, 27], [27, 28]]) {
+  const source = `23:59 GMT on ${sourceDay}th December`;
+  const target = `${localDay} dekabr saat 03:59 GMT+4-dək (${sourceDay} dekabr saat 23:59 GMT-dək)`;
+  assert.deepEqual(advent(source, target), []);
+  assert.ok(advent(source, target.replace(String(localDay), String(sourceDay))).includes("DATE_MISMATCH"));
+}
+const newYearSource = "23:59 GMT on 31st December 2026";
+const newYearTarget = "1 yanvar 2027-ci il saat 03:59 GMT+4-dək (31 dekabr 2026-cı il saat 23:59 GMT-dək)";
+assert.deepEqual(advent(newYearSource, newYearTarget), []);
+assert.ok(advent(newYearSource, newYearTarget.replace("2027", "2026")).includes("DATE_MISMATCH"));
+assert.deepEqual(checkGlossary("in the Advent Casino", "Advent Kazinosunda", "en", "az"), []);
+assert.ok(checkGlossary("Casino", "Başqa söz", "en", "az").length);

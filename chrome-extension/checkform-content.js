@@ -609,6 +609,7 @@
 
   // src/dates-time.js
   var MONTHS = {
+    az: "yanvar fevral mart aprel may iyun iyul avqust sentyabr oktyabr noyabr dekabr",
     en: "january february march april may june july august september october november december",
     es: "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre",
     ru: "\u044F\u043D\u0432\u0430\u0440\u044F \u0444\u0435\u0432\u0440\u0430\u043B\u044F \u043C\u0430\u0440\u0442\u0430 \u0430\u043F\u0440\u0435\u043B\u044F \u043C\u0430\u044F \u0438\u044E\u043D\u044F \u0438\u044E\u043B\u044F \u0430\u0432\u0433\u0443\u0441\u0442\u0430 \u0441\u0435\u043D\u0442\u044F\u0431\u0440\u044F \u043E\u043A\u0442\u044F\u0431\u0440\u044F \u043D\u043E\u044F\u0431\u0440\u044F \u0434\u0435\u043A\u0430\u0431\u0440\u044F",
@@ -620,6 +621,15 @@
   var MONTH_MAP = Object.fromEntries(Object.entries(MONTHS).flatMap(([language, words]) => words.split(" ").map((word, index) => [`${language}:${word}`, index + 1])));
   var MONTH_WORDS = Object.values(MONTHS).join("|").replaceAll(" ", "|");
   var DATE_RE = new RegExp(`(\\d{4})[-/.]\\s*(\\d{1,2})[-/.]\\s*(\\d{1,2})|(\\d{1,2})[-/.]\\s*(\\d{1,2})[-/.]\\s*(\\d{2,4})\\.?|(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s+(?:de\\s+)?(${MONTH_WORDS})(?:\\s+(?:de|of))?\\s+(\\d{4})\\.?`, "giu");
+  var writtenDatePatterns = Object.fromEntries(["en", "az"].map((language) => {
+    const months = MONTHS[language].split(" ").join("|");
+    const yearSuffix = language === "az" ? "(?:-c[\u0131iu\xFC]\\s+il)?" : "";
+    return [language, new RegExp("(?<![\\p{L}\\p{N}])(\\d{1,2})(?:st|nd|rd|th)?\\s+(" + months + ")(?!\\p{L})(?:\\s+(\\d{4})(?!\\d)" + yearSuffix + ")?", "giu")];
+  }));
+  function maskWrittenCalendarDates(text, profile) {
+    const pattern = profile.compareWrittenDays && writtenDatePatterns[profile.language];
+    return pattern ? text.replace(pattern, (match) => " ".repeat(match.length)) : text;
+  }
   var TIME_RE = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?\s*(?:(?:-[\p{L}]+)\s*)?(?:(GMT|UTC|MSK|МСК)(?:\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?)?)?/giu;
   function parseTimezone(zone, sign, hours = "0", minutes = "0") {
     if (!zone) return null;
@@ -642,7 +652,7 @@
       [day, month] = profile.dateOrder === "MDY" ? [b, a] : [a, b];
     } else if (match[7]) {
       day = Number(match[7]);
-      year = Number(match[9]);
+      year = Number(match[9] ?? 2e3);
       const word = match[8].toLowerCase();
       month = MONTH_MAP[`${profile.language ?? "en"}:${word}`] ?? MONTH_MAP[`en:${word}`];
     }
@@ -677,6 +687,7 @@
       raw: text.slice(index, end),
       index,
       date,
+      yearless: Boolean(dateMatch?.[7] && !dateMatch[9]),
       dateLocation: dateMatch ? location2(dateMatch.index, dateMatch.index + dateMatch[0].length) : null,
       validDate: validDate(date),
       validTime,
@@ -713,7 +724,16 @@
     return best;
   }
   function parseTemporals(text, profile = {}) {
-    const dates = [...text.matchAll(DATE_RE)];
+    const writtenPattern = profile.compareWrittenDays && writtenDatePatterns[profile.language];
+    const written = writtenPattern ? [...text.matchAll(writtenPattern)] : [];
+    const dates = [...text.matchAll(DATE_RE)].filter((date) => !written.some((word) => word.index === date.index));
+    for (const match of written) {
+      const date = [match[0]];
+      date.index = match.index;
+      [date[7], date[8], date[9]] = match.slice(1);
+      dates.push(date);
+    }
+    dates.sort((a, b) => a.index - b.index);
     const clockText = profile.language === "hr" ? text.replace(/(?<!\d)([01]?\d|2[0-3])\.([0-5]\d)\.([0-5]\d)(?!\d)/gu, "$1:$2:$3") : text;
     const times = [...clockText.matchAll(TIME_RE)];
     const used = /* @__PURE__ */ new Set();
@@ -730,6 +750,10 @@
   function sameMoment(source, target) {
     if (Boolean(source.date) !== Boolean(target.date) || source.hasTime !== target.hasTime) return false;
     if (source.hasTime && Boolean(source.timezone) !== Boolean(target.timezone)) return false;
+    if (source.yearless !== target.yearless) return false;
+    if (source.yearless && target.yearless) {
+      return new Date(source.utcMillis).toISOString().slice(5) === new Date(target.utcMillis).toISOString().slice(5);
+    }
     if (source.date && source.hasTime) return source.utcMillis === target.utcMillis;
     if (source.date) return source.localKey === target.localKey;
     if (source.timezone) {
@@ -802,7 +826,7 @@
       if (!targetItem) return issueFor(sourceItem, null, "DATETIME_MISMATCH", "A source date or time is missing from the target.");
       if (sourceItem.timezone && !targetItem.timezone) return issueFor(sourceItem, targetItem, "TIMEZONE_MISSING", "Timezone is present in the source but missing in the target.");
       if (!sourceItem.timezone && targetItem.timezone) return issueFor(sourceItem, targetItem, "TIMEZONE_EXTRA", "Target adds a timezone that is not present in the source.");
-      const expected = targetTimezoneRule ? expectedTimezone(targetTimezoneRule, sourceItem.timezone, sourceItem.date ? sourceItem.utcMillis : null) : null;
+      const expected = targetTimezoneRule ? expectedTimezone(targetTimezoneRule, sourceItem.timezone, sourceItem.date && !sourceItem.yearless ? sourceItem.utcMillis : null) : null;
       const canonicalTarget = targetItem.timezone ? formatTimezone(targetItem.timezone.name, targetItem.timezone.offsetMinutes) : null;
       const formatIssue = targetItem.timezone && targetItem.zoneRaw !== canonicalTarget ? issueFor(sourceItem, targetItem, "TIMEZONE_FORMAT", `Timezone marker must not contain spaces or non-standard characters: use ${canonicalTarget}.`, targetItem.timezoneLocation, { expected: canonicalTarget, actual: targetItem.zoneRaw }) : null;
       const expectedMarker = expected ? formatTimezone(expected.label, expected.offsetMinutes) : null;
@@ -830,6 +854,7 @@
           const separator = dateText.includes(".") ? "." : dateText.includes("/") ? "/" : "-";
           const displayDate = (iso) => {
             const [year, month, day] = iso.split("-");
+            if (sourceItem.yearless && targetItem.yearless) return [day, month].join(separator);
             return targetProfile.dateOrder === "MDY" ? [month, day, year].join(separator) : targetProfile.dateOrder === "DMY" ? [day, month, year].join(separator) : iso;
           };
           return issueFor(
@@ -1186,7 +1211,7 @@
       if (form) return form;
     }
     if (usesDefaultTerm && entry.id === 104 && language === "az") {
-      const form = /(?<![\p{L}\p{N}])Kazino(?:-?(?:da|də|dan|dən|ya|yə|nun|nu|nı))?(?![\p{L}\p{N}])/u;
+      const form = /(?<![\p{L}\p{N}])Kazino(?:-?(?:su(?:nda|ndan|na|nun|nu)?|da|də|dan|dən|ya|yə|nun|nu|nı))?(?![\p{L}\p{N}])/u;
       const inflected = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
       if (inflected) return inflected;
     }
@@ -1475,7 +1500,7 @@
   }
   var MEASUREMENT_UNIT = /(?<=\d)(?:kg|mg|g|km|cm|mm|ml|кг|мг|г|км|см|мм|мл)(?![\p{L}\p{N}])/giu;
   function numberTokens(text, profile) {
-    const masked = maskLinks(text).replace(/(?<!\d)\d{1,2}\.\s*\d{1,2}\.\s*\d{2,4}\.?/gu, (token) => " ".repeat(token.length)).replace(
+    const masked = maskWrittenCalendarDates(maskLinks(text), profile).replace(/(?<!\d)\d{1,2}\.\s*\d{1,2}\.\s*\d{2,4}\.?/gu, (token) => " ".repeat(token.length)).replace(
       /(?<!\d)\d{1,2}\.\s+(?:siječnja|veljače|ožujka|travnja|svibnja|lipnja|srpnja|kolovoza|rujna|listopada|studenoga|prosinca)\s+\d{4}\.?/giu,
       (token) => " ".repeat(token.length)
     ).replace(MEASUREMENT_UNIT, (unit) => " ".repeat(unit.length)).replace(TEMPORAL_TOKEN_RE, (token) => {
@@ -1918,6 +1943,9 @@
     if (isLinkOnly(source) && isLinkOnly(target)) return [];
     const sourceProfile = { ...getProfile(sourceLanguage), language: sourceLanguage.split("-")[0], locale: sourceLanguage };
     const targetProfile = { ...getProfile(targetLanguage), language: targetLanguage.split("-")[0], locale: targetLanguage };
+    if (sourceLanguage === "en" && targetLanguage === "az") {
+      sourceProfile.compareWrittenDays = targetProfile.compareWrittenDays = true;
+    }
     const timezoneRule = getTimezoneRule(targetLanguage);
     const issues = [];
     const headerBlocks = pairHeaderBlocks(source, target);

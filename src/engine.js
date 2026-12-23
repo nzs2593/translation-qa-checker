@@ -1,5 +1,5 @@
 import { spelledQuantities, unmatchedQuantities } from "./cardinal-match.js";
-import { checkDatesAndTime } from "./dates-time.js";
+import { checkDatesAndTime, maskWrittenCalendarDates } from "./dates-time.js";
 import { getTimezoneRule } from "./timezone-rules.js";
 import { createIssue, location } from "./domain.js";
 import { getProfile } from "./profiles.js";
@@ -60,7 +60,7 @@ function normalizeNumber(token, profile) {
 
 const MEASUREMENT_UNIT = /(?<=\d)(?:kg|mg|g|km|cm|mm|ml|кг|мг|г|км|см|мм|мл)(?![\p{L}\p{N}])/giu;
 function numberTokens(text, profile) {
-  const masked = maskLinks(text)
+  const masked = maskWrittenCalendarDates(maskLinks(text), profile)
     .replace(/(?<!\d)\d{1,2}\.\s*\d{1,2}\.\s*\d{2,4}\.?/gu, (token) => " ".repeat(token.length))
     .replace(/(?<!\d)\d{1,2}\.\s+(?:siječnja|veljače|ožujka|travnja|svibnja|lipnja|srpnja|kolovoza|rujna|listopada|studenoga|prosinca)\s+\d{4}\.?/giu,
       (token) => " ".repeat(token.length))
@@ -540,6 +540,9 @@ export function runRuleEngine({ source, target, sourceLanguage = "en", targetLan
   if (isLinkOnly(source) && isLinkOnly(target)) return [];
   const sourceProfile = { ...getProfile(sourceLanguage), language: sourceLanguage.split("-")[0], locale: sourceLanguage };
   const targetProfile = { ...getProfile(targetLanguage), language: targetLanguage.split("-")[0], locale: targetLanguage };
+  if (sourceLanguage === "en" && targetLanguage === "az") {
+    sourceProfile.compareWrittenDays = targetProfile.compareWrittenDays = true;
+  }
   const timezoneRule = getTimezoneRule(targetLanguage);
   const issues = [];
   const headerBlocks = pairHeaderBlocks(source, target);
