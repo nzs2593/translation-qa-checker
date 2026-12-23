@@ -1,3 +1,4 @@
+import { spelledQuantities, unmatchedQuantities } from "./cardinal-match.js";
 import { checkDatesAndTime } from "./dates-time.js";
 import { getTimezoneRule } from "./timezone-rules.js";
 import { createIssue, location } from "./domain.js";
@@ -57,12 +58,20 @@ function normalizeNumber(token, profile) {
   return compactThousands ? String(Number(normalized) * 1000) : normalized;
 }
 
+const MEASUREMENT_UNIT = /(?<=\d)(?:kg|mg|g|km|cm|mm|ml|кг|мг|г|км|см|мм|мл)(?![\p{L}\p{N}])/giu;
 function numberTokens(text, profile) {
   const masked = maskLinks(text)
     .replace(/(?<!\d)\d{1,2}\.\s*\d{1,2}\.\s*\d{2,4}\.?/gu, (token) => " ".repeat(token.length))
     .replace(/(?<!\d)\d{1,2}\.\s+(?:siječnja|veljače|ožujka|travnja|svibnja|lipnja|srpnja|kolovoza|rujna|listopada|studenoga|prosinca)\s+\d{4}\.?/giu,
       (token) => " ".repeat(token.length))
-    .replace(TEMPORAL_TOKEN_RE, (token) => " ".repeat(token.length))
+    .replace(MEASUREMENT_UNIT, unit => " ".repeat(unit.length))
+    .replace(TEMPORAL_TOKEN_RE, token => {
+      // Keep the day in a yearless written date. Both sides can then compare
+      // it even when the target spells the month using another alphabet.
+      const day = /^(\d{1,2})(?:st|nd|rd|th)?\s+/iu.exec(token);
+      return day && !/\d{4}/u.test(token) && !/minutes?/iu.test(token)
+        ? day[1] + " ".repeat(token.length - day[1].length) : " ".repeat(token.length);
+    })
     .replace(/(?:GMT|UTC|MSK|МСК)\s*[+\-−]\s*\d{1,2}(?::?\d{2})?/giu,
       (token) => " ".repeat(token.length))
     .replace(SCORE_RE, (token) => " ".repeat(token.length))
@@ -174,15 +183,6 @@ function compareNumbersOutsideTemporalText(source, target, sourceProfile, target
   // a translator may move an amount or reorder list items in a sentence.
   sourceTokens = sourceTokens.filter((token) => !token.currency);
   targetTokens = targetTokens.filter((token) => !token.currency);
-  if (sourceProfile.locale === "ru" && targetProfile.locale === "uk" &&
-      /(?<![\p{L}])трьох\s+днів(?![\p{L}])/iu.test(target)) {
-    const sourceThreeDay = source.match(/(?<![\p{L}\p{N}])3\s+дн(?:я|ей)(?![\p{L}])/iu);
-    if (sourceThreeDay) {
-      const sourceIndex = sourceTokens.findIndex((token) => token.normalized === "3" &&
-        token.index >= sourceThreeDay.index && token.index < sourceThreeDay.index + sourceThreeDay[0].length);
-      if (sourceIndex >= 0) sourceTokens.splice(sourceIndex, 1);
-    }
-  }
   if (!compareCount && sourceTokens.length !== targetTokens.length) return [];
   const remaining = new Map();
   for (const token of targetTokens) {
@@ -190,25 +190,25 @@ function compareNumbersOutsideTemporalText(source, target, sourceProfile, target
     bucket.push(token);
     remaining.set(token.normalized, bucket);
   }
-  let sourceToken;
+  const missing = [];
   for (const token of sourceTokens) {
     const bucket = remaining.get(token.normalized);
     if (bucket?.length) bucket.pop();
-    else { sourceToken = token; break; }
+    else missing.push(token);
   }
-  const targetToken = [...remaining.values()].find((bucket) => bucket.length)?.[0];
+  const extra = [...remaining.values()].flat();
+  const [sourceToken] = missing.length ? unmatchedQuantities(missing, spelledQuantities(target, targetProfile.locale)) : [];
+  const [targetToken] = extra.length ? unmatchedQuantities(extra, spelledQuantities(source, sourceProfile.locale)) : [];
   if (!sourceToken && !targetToken) return [];
-  sourceToken ??= sourceTokens[0];
   return [createIssue({ error_type: "NUMBER_MISMATCH", pool: "Numbers", severity: "Major", location_in_source: sourceToken ? location(sourceToken.index, sourceToken.index + sourceToken.raw.length) : location(0, 0), location_in_target: targetToken ? location(targetToken.index, targetToken.index + targetToken.raw.length) : location(0, 0), explanation: "Numeric values outside dates and times differ between source and target." })];
 }
 
 function compareAttachedNumberWords(source, target) {
   ATTACHED_NUMBER_WORD_RE.lastIndex = 0;
-  const targetMatch = ATTACHED_NUMBER_WORD_RE.exec(target);
+  const sourceTokens = new Set([...source.matchAll(ATTACHED_NUMBER_WORD_RE)].map(match => match[0].toLowerCase()));
+  const targetMatch = [...target.matchAll(ATTACHED_NUMBER_WORD_RE)].find(match =>
+    !match[0].match(MEASUREMENT_UNIT) && !sourceTokens.has(match[0].toLowerCase()));
   if (!targetMatch) return [];
-  ATTACHED_NUMBER_WORD_RE.lastIndex = 0;
-  const sourceTokens = [...source.matchAll(ATTACHED_NUMBER_WORD_RE)].map((match) => match[0].toLowerCase());
-  if (sourceTokens.includes(targetMatch[0].toLowerCase())) return [];
   return [createIssue({
     error_type: "NUMBER_WORD_JOINED", pool: "Numbers", severity: "Minor",
     location_in_source: location(0, 0),

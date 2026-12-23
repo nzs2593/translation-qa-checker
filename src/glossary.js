@@ -149,7 +149,7 @@ function phrasePattern(term, matchCase = false) {
 // the primary display value, but do not flag an accepted full form as missing.
 const ACCEPTED_VARIANTS = Object.freeze({
   31: { "pt-BR": ["aplicativo", "aplicativos"] },
-  50: { uzb: ["балансингиз", "балансингизга"] },
+  50: { uzb: ["балансингиз", "балансингизга", "ҳисоб"] },
   86: { uzb: ["бонусингиз", "бонуслар", "бонусларни"] },
   87: { uzb: ["Бонус балансингиз", "Бонус балансингизга"] },
   110: { az: ["klikləyin"], uz: ["bosing", "bosgan"], uzb: ["босинг", "босган"] },
@@ -161,7 +161,7 @@ const ACCEPTED_VARIANTS = Object.freeze({
   431: { es: ["slots"], "pt-BR": ["jogos de caça-níqueis"] },
   441: { es: ["giro", "giros"], "pt-BR": ["giro", "giros"] },
   487: { az: ["tranzaksiya"], uk: ["транзакції"], "pt-BR": ["transações"] },
-  521: { uk: ["відіграти"], es: ["apuestas", "apuesta"], "pt-BR": ["apostar", "aposta"] },
+  521: { uzb: ["ставка қўйиш", "гаров тикиш"], uk: ["відіграти"], es: ["apuestas", "apuesta"], "pt-BR": ["apostar", "aposta"] },
   525: { "pt-BR": ["site", "sites"], es: ["sitios web"] },
   536: { "pt-BR": ["ganhos"], uzb: ["ютуқлар", "ютуқларни"] },
   518: { uz: ["bekor qilinadi", "bekor qilinishi"], uzb: ["бекор қилинади", "бекор қилиниши"] },
@@ -170,11 +170,11 @@ const ACCEPTED_VARIANTS = Object.freeze({
   269: { uz: ["joy"] },
   498: { uz: ["qayta qozonish sharti"] },
   538: { uz: ["mablag'larni yechib olsangiz"] },
-  199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
+  199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"], uzb: ["фрибет"] },
   356: { "es-AR": ["puesto"] },
   376: { "es-AR": ["pozo de premios"] },
   425: { "es-AR": ["liquidarse"] },
-  445: { "es-AR": ["importe"] },
+  445: { "es-AR": ["importe"], uzb: ["ставка"] },
   496: { az: ["mərc üçün istifadə edilməlidir"], uz: ["qayta qozonilishi kerak"] }
 });
 const DEFAULT_TERMS_BY_ID = new Map(GLOSSARY_DEFAULTS.map((row) => [row.id, row.terms]));
@@ -239,12 +239,22 @@ function targetTermMatch(target, entry, language, matchCase) {
     const irregular = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
     if (irregular) return irregular;
   }
-  const alternatives = entry.targetTerm.split(/\s*\/\s*/u);
+  const alternatives = entry.targetTerm.split(/\s*[\/|]\s*/u);
   const terms = alternatives.length > 1 && alternatives.every((part) => /^[\p{L} ]{3,}$/u.test(part))
     ? alternatives : [entry.targetTerm];
   const exact = terms.map((term) => [...target.matchAll(phrasePattern(term, matchCase))][0]).find(Boolean);
   if (exact) return exact;
+  if (terms.length > 1) {
+    for (const term of terms) {
+      const match = glossaryRootPattern(deriveGlossaryRoot(term, language), term, language, matchCase)?.exec(target);
+      if (match) return match;
+    }
+  }
   const root = entry.targetRoot === undefined ? deriveGlossaryRoot(entry.targetTerm, language) : entry.targetRoot;
+  if (root && root !== entry.targetTerm) {
+    const literalRoot = phrasePattern(root, matchCase).exec(target);
+    if (literalRoot) return literalRoot;
+  }
   const pattern = glossaryRootPattern(root, entry.targetTerm, language, matchCase);
   return pattern ? [...target.matchAll(pattern)][0] : null;
 }
@@ -265,6 +275,9 @@ function glossarySenseApplies(entry, source, match, targetLanguage) {
     if (entry.id === 226 && /^[- ]time\b/iu.test(after)) return false;
     if (entry.id === 67 && /\b(?:can|could|to|will|may|you)\s+$/iu.test(before)) return false;
   }
+  if (["uz", "uzb"].includes(targetLanguage) && [67, 521].includes(entry.id) &&
+      /\b(?:your|my|our|their|his|her|this|that|each|a|an|the|of)\s+$/iu.test(before)) return false;
+  if (entry.sourceTerm?.toLowerCase() === "header" && /^\s*header\s*(?::|$)/iu.test(source)) return false;
   if (entry.sourceTerm?.toLocaleLowerCase() === "account" && /\b(?:take|takes|taking|taken|took)\s+into\s+$/iu.test(before)) return false;
   if (entry.id === 285 && /^\s+of\b/iu.test(after)) return false;
   if (entry.id === 641 && targetLanguage === "uk") return false;

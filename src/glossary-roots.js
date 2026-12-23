@@ -12,7 +12,7 @@ const SUFFIXES = Object.freeze({
   "es-AR": ["s", "es"],
   uk: ["а", "я", "и", "і", "ї", "е", "о", "у", "ю", "й", "ь", "ець", "ця", "цю", "цем", "ців", "цям", "цями", "цях", "ою", "ею", "ом", "ем", "ів", "ам", "ям", "ах", "ях", "ами", "ями", "ого", "ому", "им", "их", "ими", "ий", "ій", "ої", "іше", "ти", "є", "ють"],
   uz: ["lar", "ning", "ga", "da", "dan", "ni", "larining", "larga", "larda", "lardan", "si", "i", "li", "siz", "ingiz", "imiz", "lari", "ingizga", "imizga", "ida", "idan"],
-  uzb: ["лар", "нинг", "га", "да", "дан", "ни", "ларнинг", "ларга", "ларда", "лардан", "си", "и", "ли", "сиз"]
+  uzb: ["лар", "нинг", "га", "да", "дан", "ни", "ларнинг", "ларга", "ларда", "лардан", "си", "и", "ли", "сиз", "ингиз", "имиз", "ингизга", "имизга", "ига", "ида", "идан", "нгиз", "нгизга"]
 });
 
 const LOWERCASE_PHRASE = /^[\p{Ll}]+(?:[ \u00a0-][\p{Ll}]+){0,3}$/u;
@@ -63,6 +63,40 @@ export function glossaryRootPattern(root, term, language, matchCase = false) {
   const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[ \u00a0]+/g, "\\s+")
     .replace(uzbek ? /['’ʻʼ‘]/gu : /\uFFFF/gu, "['’ʻʼ‘]");
   const suffixes = [...SUFFIXES[language]].sort((a, b) => b.length - a.length).join("|");
+  if (uzbek && /(?:моқ|moq)$/iu.test(term) && !/\s/u.test(term) && (root === term || term.slice(0, -3) === root)) {
+    const stem = root === term ? escaped.slice(0, -3) : escaped;
+    const ending = language === "uzb" ? "моқ|инг|иш(?:ингиз)?|ингиз|ади|илди" : "moq|ing|ish(?:ingiz)?|ingiz|adi|ildi";
+    return new RegExp('(?<![\\p{L}\\p{N}])' + stem + '(?:' + ending + ')(?![\\p{L}\\p{N}])', matchCase ? "gu" : "giu");
+  }
+  if (["es", "es-AR"].includes(language) &&
+      (/^(?:autoconfirmar|clicar|finalizar|apostar|entrar|jugar|actualizar|anotar|girar|pulsar|retirar|anclar)$/iu.test(term) ||
+       (/^[\p{L}]+(?:ar|er|ir)$/iu.test(term) && root.toLowerCase() === term.slice(0, -2).toLowerCase())) &&
+      (root === term || root.toLowerCase() === term.slice(0, -2).toLowerCase())) {
+    const stem = term.slice(0, -2);
+    const conjugation = term.slice(-2).toLowerCase();
+    const endings = {
+      ar: "ar|o|as|ás|a|amos|áis|an|á|ad|ando|ad[oa]s?|é|aste|ó|aron|aba[ns]?|aban",
+      er: "er|o|es|és|e|emos|éis|en|ed|iendo|id[oa]s?|í|iste|ió|ieron|ía[ns]?",
+      ir: "ir|o|es|ís|e|imos|en|id|iendo|id[oa]s?|í|iste|ió|ieron|ía[ns]?"
+    };
+    const regular = stem + "(?:" + endings[conjugation] + "|" + conjugation + "(?:é|ás|á|emos|án|ía[ns]?))";
+    const irregular = /^apostar$/iu.test(term) ? "|apuest(?:o|as|a|an|e|en)" :
+      /^jugar$/iu.test(term) ? "|jueg(?:o|as|a|an)|juegu(?:e|en)" : "";
+    return new RegExp('(?<![\\p{L}\\p{N}])(?:' + regular + irregular + ')(?![\\p{L}\\p{N}])', matchCase ? "gu" : "giu");
+  }
+  if (["es", "es-AR"].includes(language) && root !== term) {
+    const stems = root.split(/\s+/u);
+    const lemmas = term.split(/\s+/u);
+    if (stems.length === lemmas.length && stems.every((stem, i) => lemmas[i].startsWith(stem))) {
+      const words = stems.map((stem, i) => {
+        if (stem === lemmas[i]) return stem.length < 3 ? stem : stem + "(?:s|es)?";
+        const ending = lemmas[i].slice(stem.length);
+        if (/^[oa]s?$/.test(ending)) return stem + "(?:o|a|os|as)?";
+        return stem + "(?:" + ending + "(?:s|es)?)?";
+      });
+      return new RegExp('(?<![\\p{L}\\p{N}])' + words.join("\\s+") + '(?![\\p{L}\\p{N}])', matchCase ? "gu" : "giu");
+    }
+  }
   if (uzbek && /[ \u00a0-]/u.test(root)) {
     const roots = root.split(/([ \u00a0-]+)/u);
     const terms = term.split(/([ \u00a0-]+)/u);
@@ -88,6 +122,7 @@ export function glossaryRootPattern(root, term, language, matchCase = false) {
     if (words.length === terms.length) {
       const pieces = words.map((word) => {
         const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (["es", "es-AR"].includes(language) && word.length >= 5 && /[aeiou]s$/iu.test(word)) return escapedWord.slice(0, -1) + "s?";
         if (word.length < 4 || /s$/iu.test(word)) return escapedWord;
         if (["es", "es-AR"].includes(language) && /ión$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -3)}iones`;
         if (language === "pt-BR" && /ção$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -2)}ões`;

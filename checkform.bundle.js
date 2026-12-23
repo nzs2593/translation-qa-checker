@@ -1,4 +1,264 @@
 (() => {
+  // src/cardinal-words.js
+  var cardinalWords = {
+    "en": ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty-one", "twenty-two", "twenty-three", "twenty-four", "twenty-five", "twenty-six", "twenty-seven", "twenty-eight", "twenty-nine", "thirty", "thirty-one", "thirty-two", "thirty-three", "thirty-four", "thirty-five", "thirty-six", "thirty-seven", "thirty-eight", "thirty-nine", "forty", "forty-one", "forty-two", "forty-three", "forty-four", "forty-five", "forty-six", "forty-seven", "forty-eight", "forty-nine", "fifty", "fifty-one", "fifty-two", "fifty-three", "fifty-four", "fifty-five", "fifty-six", "fifty-seven", "fifty-eight", "fifty-nine", "sixty", "sixty-one", "sixty-two", "sixty-three", "sixty-four", "sixty-five", "sixty-six", "sixty-seven", "sixty-eight", "sixty-nine", "seventy", "seventy-one", "seventy-two", "seventy-three", "seventy-four", "seventy-five", "seventy-six", "seventy-seven", "seventy-eight", "seventy-nine", "eighty", "eighty-one", "eighty-two", "eighty-three", "eighty-four", "eighty-five", "eighty-six", "eighty-seven", "eighty-eight", "eighty-nine", "ninety", "ninety-one", "ninety-two", "ninety-three", "ninety-four", "ninety-five", "ninety-six", "ninety-seven", "ninety-eight", "ninety-nine", "one hundred"],
+    "ru": ["\u043D\u043E\u043B\u044C", "\u043E\u0434\u0438\u043D", "\u0434\u0432\u0430", "\u0442\u0440\u0438", "\u0447\u0435\u0442\u044B\u0440\u0435", "\u043F\u044F\u0442\u044C", "\u0448\u0435\u0441\u0442\u044C", "\u0441\u0435\u043C\u044C", "\u0432\u043E\u0441\u0435\u043C\u044C", "\u0434\u0435\u0432\u044F\u0442\u044C", "\u0434\u0435\u0441\u044F\u0442\u044C", "\u043E\u0434\u0438\u043D\u043D\u0430\u0434\u0446\u0430\u0442\u044C", "\u0434\u0432\u0435\u043D\u0430\u0434\u0446\u0430\u0442\u044C", "\u0442\u0440\u0438\u043D\u0430\u0434\u0446\u0430\u0442\u044C", "\u0447\u0435\u0442\u044B\u0440\u043D\u0430\u0434\u0446\u0430\u0442\u044C", "\u043F\u044F\u0442\u043D\u0430\u0434\u0446\u0430\u0442\u044C", "\u0448\u0435\u0441\u0442\u043D\u0430\u0434\u0446\u0430\u0442\u044C", "\u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C", "\u0432\u043E\u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442\u044C", "\u0434\u0435\u0432\u044F\u0442\u043D\u0430\u0434\u0446\u0430\u0442\u044C", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C \u043E\u0434\u0438\u043D", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C \u0434\u0432\u0430", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C \u0442\u0440\u0438", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C \u0447\u0435\u0442\u044B\u0440\u0435", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C \u043F\u044F\u0442\u044C", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C \u0448\u0435\u0441\u0442\u044C", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C \u0441\u0435\u043C\u044C", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C \u0432\u043E\u0441\u0435\u043C\u044C", "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044C \u0434\u0435\u0432\u044F\u0442\u044C", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C \u043E\u0434\u0438\u043D", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C \u0434\u0432\u0430", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C \u0442\u0440\u0438", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C \u0447\u0435\u0442\u044B\u0440\u0435", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C \u043F\u044F\u0442\u044C", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C \u0448\u0435\u0441\u0442\u044C", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C \u0441\u0435\u043C\u044C", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C \u0432\u043E\u0441\u0435\u043C\u044C", "\u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C \u0434\u0435\u0432\u044F\u0442\u044C", "\u0441\u043E\u0440\u043E\u043A", "\u0441\u043E\u0440\u043E\u043A \u043E\u0434\u0438\u043D", "\u0441\u043E\u0440\u043E\u043A \u0434\u0432\u0430", "\u0441\u043E\u0440\u043E\u043A \u0442\u0440\u0438", "\u0441\u043E\u0440\u043E\u043A \u0447\u0435\u0442\u044B\u0440\u0435", "\u0441\u043E\u0440\u043E\u043A \u043F\u044F\u0442\u044C", "\u0441\u043E\u0440\u043E\u043A \u0448\u0435\u0441\u0442\u044C", "\u0441\u043E\u0440\u043E\u043A \u0441\u0435\u043C\u044C", "\u0441\u043E\u0440\u043E\u043A \u0432\u043E\u0441\u0435\u043C\u044C", "\u0441\u043E\u0440\u043E\u043A \u0434\u0435\u0432\u044F\u0442\u044C", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u043E\u0434\u0438\u043D", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0434\u0432\u0430", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0442\u0440\u0438", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0447\u0435\u0442\u044B\u0440\u0435", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u043F\u044F\u0442\u044C", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0448\u0435\u0441\u0442\u044C", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0441\u0435\u043C\u044C", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0432\u043E\u0441\u0435\u043C\u044C", "\u043F\u044F\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0434\u0435\u0432\u044F\u0442\u044C", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u043E\u0434\u0438\u043D", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0434\u0432\u0430", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0442\u0440\u0438", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0447\u0435\u0442\u044B\u0440\u0435", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u043F\u044F\u0442\u044C", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0448\u0435\u0441\u0442\u044C", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0441\u0435\u043C\u044C", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0432\u043E\u0441\u0435\u043C\u044C", "\u0448\u0435\u0441\u0442\u044C\u0434\u0435\u0441\u044F\u0442 \u0434\u0435\u0432\u044F\u0442\u044C", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u043E\u0434\u0438\u043D", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0434\u0432\u0430", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0442\u0440\u0438", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0447\u0435\u0442\u044B\u0440\u0435", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u043F\u044F\u0442\u044C", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0448\u0435\u0441\u0442\u044C", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0441\u0435\u043C\u044C", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0432\u043E\u0441\u0435\u043C\u044C", "\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0434\u0435\u0432\u044F\u0442\u044C", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u043E\u0434\u0438\u043D", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0434\u0432\u0430", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0442\u0440\u0438", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0447\u0435\u0442\u044B\u0440\u0435", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u043F\u044F\u0442\u044C", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0448\u0435\u0441\u0442\u044C", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0441\u0435\u043C\u044C", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0432\u043E\u0441\u0435\u043C\u044C", "\u0432\u043E\u0441\u0435\u043C\u044C\u0434\u0435\u0441\u044F\u0442 \u0434\u0435\u0432\u044F\u0442\u044C", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E \u043E\u0434\u0438\u043D", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E \u0434\u0432\u0430", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E \u0442\u0440\u0438", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E \u0447\u0435\u0442\u044B\u0440\u0435", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E \u043F\u044F\u0442\u044C", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E \u0448\u0435\u0441\u0442\u044C", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E \u0441\u0435\u043C\u044C", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E \u0432\u043E\u0441\u0435\u043C\u044C", "\u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u043E \u0434\u0435\u0432\u044F\u0442\u044C", "\u0441\u0442\u043E"],
+    "es": ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "diecis\xE9is", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintid\xF3s", "veintitr\xE9s", "veinticuatro", "veinticinco", "veintis\xE9is", "veintisiete", "veintiocho", "veintinueve", "treinta", "treinta y uno", "treinta y dos", "treinta y tres", "treinta y cuatro", "treinta y cinco", "treinta y seis", "treinta y siete", "treinta y ocho", "treinta y nueve", "cuarenta", "cuarenta y uno", "cuarenta y dos", "cuarenta y tres", "cuarenta y cuatro", "cuarenta y cinco", "cuarenta y seis", "cuarenta y siete", "cuarenta y ocho", "cuarenta y nueve", "cincuenta", "cincuenta y uno", "cincuenta y dos", "cincuenta y tres", "cincuenta y cuatro", "cincuenta y cinco", "cincuenta y seis", "cincuenta y siete", "cincuenta y ocho", "cincuenta y nueve", "sesenta", "sesenta y uno", "sesenta y dos", "sesenta y tres", "sesenta y cuatro", "sesenta y cinco", "sesenta y seis", "sesenta y siete", "sesenta y ocho", "sesenta y nueve", "setenta", "setenta y uno", "setenta y dos", "setenta y tres", "setenta y cuatro", "setenta y cinco", "setenta y seis", "setenta y siete", "setenta y ocho", "setenta y nueve", "ochenta", "ochenta y uno", "ochenta y dos", "ochenta y tres", "ochenta y cuatro", "ochenta y cinco", "ochenta y seis", "ochenta y siete", "ochenta y ocho", "ochenta y nueve", "noventa", "noventa y uno", "noventa y dos", "noventa y tres", "noventa y cuatro", "noventa y cinco", "noventa y seis", "noventa y siete", "noventa y ocho", "noventa y nueve", "cien"],
+    "pt-BR": ["zero", "um", "dois", "tr\xEAs", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte", "vinte e um", "vinte e dois", "vinte e tr\xEAs", "vinte e quatro", "vinte e cinco", "vinte e seis", "vinte e sete", "vinte e oito", "vinte e nove", "trinta", "trinta e um", "trinta e dois", "trinta e tr\xEAs", "trinta e quatro", "trinta e cinco", "trinta e seis", "trinta e sete", "trinta e oito", "trinta e nove", "quarenta", "quarenta e um", "quarenta e dois", "quarenta e tr\xEAs", "quarenta e quatro", "quarenta e cinco", "quarenta e seis", "quarenta e sete", "quarenta e oito", "quarenta e nove", "cinquenta", "cinquenta e um", "cinquenta e dois", "cinquenta e tr\xEAs", "cinquenta e quatro", "cinquenta e cinco", "cinquenta e seis", "cinquenta e sete", "cinquenta e oito", "cinquenta e nove", "sessenta", "sessenta e um", "sessenta e dois", "sessenta e tr\xEAs", "sessenta e quatro", "sessenta e cinco", "sessenta e seis", "sessenta e sete", "sessenta e oito", "sessenta e nove", "setenta", "setenta e um", "setenta e dois", "setenta e tr\xEAs", "setenta e quatro", "setenta e cinco", "setenta e seis", "setenta e sete", "setenta e oito", "setenta e nove", "oitenta", "oitenta e um", "oitenta e dois", "oitenta e tr\xEAs", "oitenta e quatro", "oitenta e cinco", "oitenta e seis", "oitenta e sete", "oitenta e oito", "oitenta e nove", "noventa", "noventa e um", "noventa e dois", "noventa e tr\xEAs", "noventa e quatro", "noventa e cinco", "noventa e seis", "noventa e sete", "noventa e oito", "noventa e nove", "cem"],
+    "hr": ["nula", "jedan", "dva", "tri", "\u010Detiri", "pet", "\u0161est", "sedam", "osam", "devet", "deset", "jedanaest", "dvanaest", "trinaest", "\u010Detrnaest", "petnaest", "\u0161esnaest", "sedamnaest", "osamnaest", "devetnaest", "dvadeset", "dvadeset i jedan", "dvadeset i dva", "dvadeset i tri", "dvadeset i \u010Detiri", "dvadeset i pet", "dvadeset i \u0161est", "dvadeset i sedam", "dvadeset i osam", "dvadeset i devet", "trideset", "trideset i jedan", "trideset i dva", "trideset i tri", "trideset i \u010Detiri", "trideset i pet", "trideset i \u0161est", "trideset i sedam", "trideset i osam", "trideset i devet", "\u010Detrdeset", "\u010Detrdeset i jedan", "\u010Detrdeset i dva", "\u010Detrdeset i tri", "\u010Detrdeset i \u010Detiri", "\u010Detrdeset i pet", "\u010Detrdeset i \u0161est", "\u010Detrdeset i sedam", "\u010Detrdeset i osam", "\u010Detrdeset i devet", "pedeset", "pedeset i jedan", "pedeset i dva", "pedeset i tri", "pedeset i \u010Detiri", "pedeset i pet", "pedeset i \u0161est", "pedeset i sedam", "pedeset i osam", "pedeset i devet", "\u0161ezdeset", "\u0161ezdeset i jedan", "\u0161ezdeset i dva", "\u0161ezdeset i tri", "\u0161ezdeset i \u010Detiri", "\u0161ezdeset i pet", "\u0161ezdeset i \u0161est", "\u0161ezdeset i sedam", "\u0161ezdeset i osam", "\u0161ezdeset i devet", "sedamdeset", "sedamdeset i jedan", "sedamdeset i dva", "sedamdeset i tri", "sedamdeset i \u010Detiri", "sedamdeset i pet", "sedamdeset i \u0161est", "sedamdeset i sedam", "sedamdeset i osam", "sedamdeset i devet", "osamdeset", "osamdeset i jedan", "osamdeset i dva", "osamdeset i tri", "osamdeset i \u010Detiri", "osamdeset i pet", "osamdeset i \u0161est", "osamdeset i sedam", "osamdeset i osam", "osamdeset i devet", "devedeset", "devedeset i jedan", "devedeset i dva", "devedeset i tri", "devedeset i \u010Detiri", "devedeset i pet", "devedeset i \u0161est", "devedeset i sedam", "devedeset i osam", "devedeset i devet", "sto"],
+    "az": ["s\u0131f\u0131r", "bir", "iki", "\xFC\xE7", "d\xF6rd", "be\u015F", "alt\u0131", "yeddi", "s\u0259kkiz", "doqquz", "on", "on bir", "on iki", "on \xFC\xE7", "on d\xF6rd", "on be\u015F", "on alt\u0131", "on yeddi", "on s\u0259kkiz", "on doqquz", "iyirmi", "iyirmi bir", "iyirmi iki", "iyirmi \xFC\xE7", "iyirmi d\xF6rd", "iyirmi be\u015F", "iyirmi alt\u0131", "iyirmi yeddi", "iyirmi s\u0259kkiz", "iyirmi doqquz", "otuz", "otuz bir", "otuz iki", "otuz \xFC\xE7", "otuz d\xF6rd", "otuz be\u015F", "otuz alt\u0131", "otuz yeddi", "otuz s\u0259kkiz", "otuz doqquz", "q\u0131rx", "q\u0131rx bir", "q\u0131rx iki", "q\u0131rx \xFC\xE7", "q\u0131rx d\xF6rd", "q\u0131rx be\u015F", "q\u0131rx alt\u0131", "q\u0131rx yeddi", "q\u0131rx s\u0259kkiz", "q\u0131rx doqquz", "\u0259lli", "\u0259lli bir", "\u0259lli iki", "\u0259lli \xFC\xE7", "\u0259lli d\xF6rd", "\u0259lli be\u015F", "\u0259lli alt\u0131", "\u0259lli yeddi", "\u0259lli s\u0259kkiz", "\u0259lli doqquz", "atm\u0131\u015F", "atm\u0131\u015F bir", "atm\u0131\u015F iki", "atm\u0131\u015F \xFC\xE7", "atm\u0131\u015F d\xF6rd", "atm\u0131\u015F be\u015F", "atm\u0131\u015F alt\u0131", "atm\u0131\u015F yeddi", "atm\u0131\u015F s\u0259kkiz", "atm\u0131\u015F doqquz", "yetmi\u015F", "yetmi\u015F bir", "yetmi\u015F iki", "yetmi\u015F \xFC\xE7", "yetmi\u015F d\xF6rd", "yetmi\u015F be\u015F", "yetmi\u015F alt\u0131", "yetmi\u015F yeddi", "yetmi\u015F s\u0259kkiz", "yetmi\u015F doqquz", "s\u0259qs\u0259n", "s\u0259qs\u0259n bir", "s\u0259qs\u0259n iki", "s\u0259qs\u0259n \xFC\xE7", "s\u0259qs\u0259n d\xF6rd", "s\u0259qs\u0259n be\u015F", "s\u0259qs\u0259n alt\u0131", "s\u0259qs\u0259n yeddi", "s\u0259qs\u0259n s\u0259kkiz", "s\u0259qs\u0259n doqquz", "doxsan", "doxsan bir", "doxsan iki", "doxsan \xFC\xE7", "doxsan d\xF6rd", "doxsan be\u015F", "doxsan alt\u0131", "doxsan yeddi", "doxsan s\u0259kkiz", "doxsan doqquz", "bir y\xFCz"],
+    "da": ["nul", "en", "to", "tre", "fire", "fem", "seks", "syv", "otte", "ni", "ti", "elleve", "tolv", "tretten", "fjorten", "femten", "seksten", "sytten", "atten", "nitten", "tyve", "enogtyve", "toogtyve", "treogtyve", "fireogtyve", "femogtyve", "seksogtyve", "syvogtyve", "otteogtyve", "niogtyve", "tredive", "enogtredive", "toogtredive", "treogtredive", "fireogtredive", "femogtredive", "seksogtredive", "syvogtredive", "otteogtredive", "niogtredive", "fyrre", "enogfyrre", "toogfyrre", "treogfyrre", "fireogfyrre", "femogfyrre", "seksogfyrre", "syvogfyrre", "otteogfyrre", "niogfyrre", "halvtreds", "enoghalvtreds", "tooghalvtreds", "treoghalvtreds", "fireoghalvtreds", "femoghalvtreds", "seksoghalvtreds", "syvoghalvtreds", "otteoghalvtreds", "nioghalvtreds", "tres", "enogtres", "toogtres", "treogtres", "fireogtres", "femogtres", "seksogtres", "syvogtres", "otteogtres", "niogtres", "halvfjerds", "enoghalvfjerds", "tooghalvfjerds", "treoghalvfjerds", "fireoghalvfjerds", "femoghalvfjerds", "seksoghalvfjerds", "syvoghalvfjerds", "otteoghalvfjerds", "nioghalvfjerds", "firs", "enogfirs", "toogfirs", "treogfirs", "fireogfirs", "femogfirs", "seksogfirs", "syvogfirs", "otteogfirs", "niogfirs", "halvfems", "enoghalvfems", "tooghalvfems", "treoghalvfems", "fireoghalvfems", "femoghalvfems", "seksoghalvfems", "syvoghalvfems", "otteoghalvfems", "nioghalvfems", "hundrede"],
+    "uk": ["\u043D\u0443\u043B\u044C", "\u043E\u0434\u0438\u043D", "\u0434\u0432\u0430", "\u0442\u0440\u0438", "\u0447\u043E\u0442\u0438\u0440\u0438", "\u043F\u02BC\u044F\u0442\u044C", "\u0448\u0456\u0441\u0442\u044C", "\u0441\u0456\u043C", "\u0432\u0456\u0441\u0456\u043C", "\u0434\u0435\u0432\u02BC\u044F\u0442\u044C", "\u0434\u0435\u0441\u044F\u0442\u044C", "\u043E\u0434\u0438\u043D\u0430\u0434\u0446\u044F\u0442\u044C", "\u0434\u0432\u0430\u043D\u0430\u0434\u0446\u044F\u0442\u044C", "\u0442\u0440\u0438\u043D\u0430\u0434\u0446\u044F\u0442\u044C", "\u0447\u043E\u0442\u0438\u0440\u043D\u0430\u0434\u0446\u044F\u0442\u044C", "\u043F\u02BC\u044F\u0442\u043D\u0430\u0434\u0446\u044F\u0442\u044C", "\u0448\u0456\u0441\u0442\u043D\u0430\u0434\u0446\u044F\u0442\u044C", "\u0441\u0456\u043C\u043D\u0430\u0434\u0446\u044F\u0442\u044C", "\u0432\u0456\u0441\u0456\u043C\u043D\u0430\u0434\u0446\u044F\u0442\u044C", "\u0434\u0435\u0432\u02BC\u044F\u0442\u043D\u0430\u0434\u0446\u044F\u0442\u044C", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C \u043E\u0434\u0438\u043D", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C \u0434\u0432\u0430", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C \u0442\u0440\u0438", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C \u0447\u043E\u0442\u0438\u0440\u0438", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C \u043F\u02BC\u044F\u0442\u044C", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C \u0448\u0456\u0441\u0442\u044C", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C \u0441\u0456\u043C", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C \u0432\u0456\u0441\u0456\u043C", "\u0434\u0432\u0430\u0434\u0446\u044F\u0442\u044C \u0434\u0435\u0432\u02BC\u044F\u0442\u044C", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C \u043E\u0434\u0438\u043D", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C \u0434\u0432\u0430", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C \u0442\u0440\u0438", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C \u0447\u043E\u0442\u0438\u0440\u0438", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C \u043F\u02BC\u044F\u0442\u044C", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C \u0448\u0456\u0441\u0442\u044C", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C \u0441\u0456\u043C", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C \u0432\u0456\u0441\u0456\u043C", "\u0442\u0440\u0438\u0434\u0446\u044F\u0442\u044C \u0434\u0435\u0432\u02BC\u044F\u0442\u044C", "\u0441\u043E\u0440\u043E\u043A", "\u0441\u043E\u0440\u043E\u043A \u043E\u0434\u0438\u043D", "\u0441\u043E\u0440\u043E\u043A \u0434\u0432\u0430", "\u0441\u043E\u0440\u043E\u043A \u0442\u0440\u0438", "\u0441\u043E\u0440\u043E\u043A \u0447\u043E\u0442\u0438\u0440\u0438", "\u0441\u043E\u0440\u043E\u043A \u043F\u02BC\u044F\u0442\u044C", "\u0441\u043E\u0440\u043E\u043A \u0448\u0456\u0441\u0442\u044C", "\u0441\u043E\u0440\u043E\u043A \u0441\u0456\u043C", "\u0441\u043E\u0440\u043E\u043A \u0432\u0456\u0441\u0456\u043C", "\u0441\u043E\u0440\u043E\u043A \u0434\u0435\u0432\u02BC\u044F\u0442\u044C", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442 \u043E\u0434\u0438\u043D", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442 \u0434\u0432\u0430", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442 \u0442\u0440\u0438", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442 \u0447\u043E\u0442\u0438\u0440\u0438", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442 \u043F\u02BC\u044F\u0442\u044C", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442 \u0448\u0456\u0441\u0442\u044C", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442 \u0441\u0456\u043C", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442 \u0432\u0456\u0441\u0456\u043C", "\u043F\u02BC\u044F\u0442\u0434\u0435\u0441\u044F\u0442 \u0434\u0435\u0432\u02BC\u044F\u0442\u044C", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442 \u043E\u0434\u0438\u043D", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442 \u0434\u0432\u0430", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442 \u0442\u0440\u0438", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442 \u0447\u043E\u0442\u0438\u0440\u0438", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442 \u043F\u02BC\u044F\u0442\u044C", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442 \u0448\u0456\u0441\u0442\u044C", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442 \u0441\u0456\u043C", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442 \u0432\u0456\u0441\u0456\u043C", "\u0448\u0456\u0441\u0442\u0434\u0435\u0441\u044F\u0442 \u0434\u0435\u0432\u02BC\u044F\u0442\u044C", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u043E\u0434\u0438\u043D", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0434\u0432\u0430", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0442\u0440\u0438", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0447\u043E\u0442\u0438\u0440\u0438", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u043F\u02BC\u044F\u0442\u044C", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0448\u0456\u0441\u0442\u044C", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0441\u0456\u043C", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0432\u0456\u0441\u0456\u043C", "\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0434\u0435\u0432\u02BC\u044F\u0442\u044C", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u043E\u0434\u0438\u043D", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0434\u0432\u0430", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0442\u0440\u0438", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0447\u043E\u0442\u0438\u0440\u0438", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u043F\u02BC\u044F\u0442\u044C", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0448\u0456\u0441\u0442\u044C", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0441\u0456\u043C", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0432\u0456\u0441\u0456\u043C", "\u0432\u0456\u0441\u0456\u043C\u0434\u0435\u0441\u044F\u0442 \u0434\u0435\u0432\u02BC\u044F\u0442\u044C", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E \u043E\u0434\u0438\u043D", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E \u0434\u0432\u0430", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E \u0442\u0440\u0438", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E \u0447\u043E\u0442\u0438\u0440\u0438", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E \u043F\u02BC\u044F\u0442\u044C", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E \u0448\u0456\u0441\u0442\u044C", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E \u0441\u0456\u043C", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E \u0432\u0456\u0441\u0456\u043C", "\u0434\u0435\u0432\u02BC\u044F\u043D\u043E\u0441\u0442\u043E \u0434\u0435\u0432\u02BC\u044F\u0442\u044C", "\u0441\u0442\u043E"],
+    "uz-Latn": ["nol", "bir", "ikki", "uch", "to'rt", "besh", "olti", "yetti", "sakkiz", "to'qqiz", "o'n", "o'n bir", "o'n ikki", "o'n uch", "o'n to'rt", "o'n besh", "o'n olti", "o'n yetti", "o'n sakkiz", "o'n to'qqiz", "yigirma", "yigirma bir", "yigirma ikki", "yigirma uch", "yigirma to'rt", "yigirma besh", "yigirma olti", "yigirma yetti", "yigirma sakkiz", "yigirma to'qqiz", "o'ttiz", "o'ttiz bir", "o'ttiz ikki", "o'ttiz uch", "o'ttiz to'rt", "o'ttiz besh", "o'ttiz olti", "o'ttiz yetti", "o'ttiz sakkiz", "o'ttiz to'qqiz", "qirq", "qirq bir", "qirq ikki", "qirq uch", "qirq to'rt", "qirq besh", "qirq olti", "qirq yetti", "qirq sakkiz", "qirq to'qqiz", "ellik", "ellik bir", "ellik ikki", "ellik uch", "ellik to'rt", "ellik besh", "ellik olti", "ellik yetti", "ellik sakkiz", "ellik to'qqiz", "oltmish", "oltmish bir", "oltmish ikki", "oltmish uch", "oltmish to'rt", "oltmish besh", "oltmish olti", "oltmish yetti", "oltmish sakkiz", "oltmish to'qqiz", "yetmish", "yetmish bir", "yetmish ikki", "yetmish uch", "yetmish to'rt", "yetmish besh", "yetmish olti", "yetmish yetti", "yetmish sakkiz", "yetmish to'qqiz", "sakson", "sakson bir", "sakson ikki", "sakson uch", "sakson to'rt", "sakson besh", "sakson olti", "sakson yetti", "sakson sakkiz", "sakson to'qqiz", "to'qson", "to'qson bir", "to'qson ikki", "to'qson uch", "to'qson to'rt", "to'qson besh", "to'qson olti", "to'qson yetti", "to'qson sakkiz", "to'qson to'qqiz", "yuz"],
+    "uz-Cyrl": ["\u043D\u043E\u043B", "\u0431\u0438\u0440", "\u0438\u043A\u043A\u0438", "\u0443\u0447", "\u0442\u045E\u0440\u0442", "\u0431\u0435\u0448", "\u043E\u043B\u0442\u0438", "\u0435\u0442\u0442\u0438", "\u0441\u0430\u043A\u043A\u0438\u0437", "\u0442\u045E\u049B\u049B\u0438\u0437", "\u045E\u043D", "\u045E\u043D \u0431\u0438\u0440", "\u045E\u043D \u0438\u043A\u043A\u0438", "\u045E\u043D \u0443\u0447", "\u045E\u043D \u0442\u045E\u0440\u0442", "\u045E\u043D \u0431\u0435\u0448", "\u045E\u043D \u043E\u043B\u0442\u0438", "\u045E\u043D \u0435\u0442\u0442\u0438", "\u045E\u043D \u0441\u0430\u043A\u043A\u0438\u0437", "\u045E\u043D \u0442\u045E\u049B\u049B\u0438\u0437", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430 \u0431\u0438\u0440", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430 \u0438\u043A\u043A\u0438", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430 \u0443\u0447", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430 \u0442\u045E\u0440\u0442", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430 \u0431\u0435\u0448", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430 \u043E\u043B\u0442\u0438", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430 \u0435\u0442\u0442\u0438", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430 \u0441\u0430\u043A\u043A\u0438\u0437", "\u0439\u0438\u0433\u0438\u0440\u043C\u0430 \u0442\u045E\u049B\u049B\u0438\u0437", "\u045E\u0442\u0442\u0438\u0437", "\u045E\u0442\u0442\u0438\u0437 \u0431\u0438\u0440", "\u045E\u0442\u0442\u0438\u0437 \u0438\u043A\u043A\u0438", "\u045E\u0442\u0442\u0438\u0437 \u0443\u0447", "\u045E\u0442\u0442\u0438\u0437 \u0442\u045E\u0440\u0442", "\u045E\u0442\u0442\u0438\u0437 \u0431\u0435\u0448", "\u045E\u0442\u0442\u0438\u0437 \u043E\u043B\u0442\u0438", "\u045E\u0442\u0442\u0438\u0437 \u0435\u0442\u0442\u0438", "\u045E\u0442\u0442\u0438\u0437 \u0441\u0430\u043A\u043A\u0438\u0437", "\u045E\u0442\u0442\u0438\u0437 \u0442\u045E\u049B\u049B\u0438\u0437", "\u049B\u0438\u0440\u049B", "\u049B\u0438\u0440\u049B \u0431\u0438\u0440", "\u049B\u0438\u0440\u049B \u0438\u043A\u043A\u0438", "\u049B\u0438\u0440\u049B \u0443\u0447", "\u049B\u0438\u0440\u049B \u0442\u045E\u0440\u0442", "\u049B\u0438\u0440\u049B \u0431\u0435\u0448", "\u049B\u0438\u0440\u049B \u043E\u043B\u0442\u0438", "\u049B\u0438\u0440\u049B \u0435\u0442\u0442\u0438", "\u049B\u0438\u0440\u049B \u0441\u0430\u043A\u043A\u0438\u0437", "\u049B\u0438\u0440\u049B \u0442\u045E\u049B\u049B\u0438\u0437", "\u044D\u043B\u043B\u0438\u043A", "\u044D\u043B\u043B\u0438\u043A \u0431\u0438\u0440", "\u044D\u043B\u043B\u0438\u043A \u0438\u043A\u043A\u0438", "\u044D\u043B\u043B\u0438\u043A \u0443\u0447", "\u044D\u043B\u043B\u0438\u043A \u0442\u045E\u0440\u0442", "\u044D\u043B\u043B\u0438\u043A \u0431\u0435\u0448", "\u044D\u043B\u043B\u0438\u043A \u043E\u043B\u0442\u0438", "\u044D\u043B\u043B\u0438\u043A \u0435\u0442\u0442\u0438", "\u044D\u043B\u043B\u0438\u043A \u0441\u0430\u043A\u043A\u0438\u0437", "\u044D\u043B\u043B\u0438\u043A \u0442\u045E\u049B\u049B\u0438\u0437", "\u043E\u043B\u0442\u043C\u0438\u0448", "\u043E\u043B\u0442\u043C\u0438\u0448 \u0431\u0438\u0440", "\u043E\u043B\u0442\u043C\u0438\u0448 \u0438\u043A\u043A\u0438", "\u043E\u043B\u0442\u043C\u0438\u0448 \u0443\u0447", "\u043E\u043B\u0442\u043C\u0438\u0448 \u0442\u045E\u0440\u0442", "\u043E\u043B\u0442\u043C\u0438\u0448 \u0431\u0435\u0448", "\u043E\u043B\u0442\u043C\u0438\u0448 \u043E\u043B\u0442\u0438", "\u043E\u043B\u0442\u043C\u0438\u0448 \u0435\u0442\u0442\u0438", "\u043E\u043B\u0442\u043C\u0438\u0448 \u0441\u0430\u043A\u043A\u0438\u0437", "\u043E\u043B\u0442\u043C\u0438\u0448 \u0442\u045E\u049B\u049B\u0438\u0437", "\u0435\u0442\u043C\u0438\u0448", "\u0435\u0442\u043C\u0438\u0448 \u0431\u0438\u0440", "\u0435\u0442\u043C\u0438\u0448 \u0438\u043A\u043A\u0438", "\u0435\u0442\u043C\u0438\u0448 \u0443\u0447", "\u0435\u0442\u043C\u0438\u0448 \u0442\u045E\u0440\u0442", "\u0435\u0442\u043C\u0438\u0448 \u0431\u0435\u0448", "\u0435\u0442\u043C\u0438\u0448 \u043E\u043B\u0442\u0438", "\u0435\u0442\u043C\u0438\u0448 \u0435\u0442\u0442\u0438", "\u0435\u0442\u043C\u0438\u0448 \u0441\u0430\u043A\u043A\u0438\u0437", "\u0435\u0442\u043C\u0438\u0448 \u0442\u045E\u049B\u049B\u0438\u0437", "\u0441\u0430\u043A\u0441\u043E\u043D", "\u0441\u0430\u043A\u0441\u043E\u043D \u0431\u0438\u0440", "\u0441\u0430\u043A\u0441\u043E\u043D \u0438\u043A\u043A\u0438", "\u0441\u0430\u043A\u0441\u043E\u043D \u0443\u0447", "\u0441\u0430\u043A\u0441\u043E\u043D \u0442\u045E\u0440\u0442", "\u0441\u0430\u043A\u0441\u043E\u043D \u0431\u0435\u0448", "\u0441\u0430\u043A\u0441\u043E\u043D \u043E\u043B\u0442\u0438", "\u0441\u0430\u043A\u0441\u043E\u043D \u0435\u0442\u0442\u0438", "\u0441\u0430\u043A\u0441\u043E\u043D \u0441\u0430\u043A\u043A\u0438\u0437", "\u0441\u0430\u043A\u0441\u043E\u043D \u0442\u045E\u049B\u049B\u0438\u0437", "\u0442\u045E\u049B\u0441\u043E\u043D", "\u0442\u045E\u049B\u0441\u043E\u043D \u0431\u0438\u0440", "\u0442\u045E\u049B\u0441\u043E\u043D \u0438\u043A\u043A\u0438", "\u0442\u045E\u049B\u0441\u043E\u043D \u0443\u0447", "\u0442\u045E\u049B\u0441\u043E\u043D \u0442\u045E\u0440\u0442", "\u0442\u045E\u049B\u0441\u043E\u043D \u0431\u0435\u0448", "\u0442\u045E\u049B\u0441\u043E\u043D \u043E\u043B\u0442\u0438", "\u0442\u045E\u049B\u0441\u043E\u043D \u0435\u0442\u0442\u0438", "\u0442\u045E\u049B\u0441\u043E\u043D \u0441\u0430\u043A\u043A\u0438\u0437", "\u0442\u045E\u049B\u0441\u043E\u043D \u0442\u045E\u049B\u049B\u0438\u0437", "\u044E\u0437"],
+    "mn": ["\u0442\u044D\u0433", "\u043D\u044D\u0433", "\u0445\u043E\u0451\u0440", "\u0433\u0443\u0440\u0430\u0432", "\u0434\u04E9\u0440\u04E9\u0432", "\u0442\u0430\u0432", "\u0437\u0443\u0440\u0433\u0430\u0430", "\u0434\u043E\u043B\u043E\u043E", "\u043D\u0430\u0439\u043C", "\u0435\u0441", "\u0430\u0440\u0430\u0432", "\u0430\u0440\u0432\u0430\u043D \u043D\u044D\u0433", "\u0430\u0440\u0432\u0430\u043D \u0445\u043E\u0451\u0440", "\u0430\u0440\u0432\u0430\u043D \u0433\u0443\u0440\u0430\u0432", "\u0430\u0440\u0432\u0430\u043D \u0434\u04E9\u0440\u04E9\u0432", "\u0430\u0440\u0432\u0430\u043D \u0442\u0430\u0432", "\u0430\u0440\u0432\u0430\u043D \u0437\u0443\u0440\u0433\u0430\u0430", "\u0430\u0440\u0432\u0430\u043D \u0434\u043E\u043B\u043E\u043E", "\u0430\u0440\u0432\u0430\u043D \u043D\u0430\u0439\u043C", "\u0430\u0440\u0432\u0430\u043D \u0435\u0441", "\u0445\u043E\u0440\u044C", "\u0445\u043E\u0440\u0438\u043D \u043D\u044D\u0433", "\u0445\u043E\u0440\u0438\u043D \u0445\u043E\u0451\u0440", "\u0445\u043E\u0440\u0438\u043D \u0433\u0443\u0440\u0430\u0432", "\u0445\u043E\u0440\u0438\u043D \u0434\u04E9\u0440\u04E9\u0432", "\u0445\u043E\u0440\u0438\u043D \u0442\u0430\u0432", "\u0445\u043E\u0440\u0438\u043D \u0437\u0443\u0440\u0433\u0430\u0430", "\u0445\u043E\u0440\u0438\u043D \u0434\u043E\u043B\u043E\u043E", "\u0445\u043E\u0440\u0438\u043D \u043D\u0430\u0439\u043C", "\u0445\u043E\u0440\u0438\u043D \u0435\u0441", "\u0433\u0443\u0447", "\u0433\u0443\u0447\u0438\u043D \u043D\u044D\u0433", "\u0433\u0443\u0447\u0438\u043D \u0445\u043E\u0451\u0440", "\u0433\u0443\u0447\u0438\u043D \u0433\u0443\u0440\u0430\u0432", "\u0433\u0443\u0447\u0438\u043D \u0434\u04E9\u0440\u04E9\u0432", "\u0433\u0443\u0447\u0438\u043D \u0442\u0430\u0432", "\u0433\u0443\u0447\u0438\u043D \u0437\u0443\u0440\u0433\u0430\u0430", "\u0433\u0443\u0447\u0438\u043D \u0434\u043E\u043B\u043E\u043E", "\u0433\u0443\u0447\u0438\u043D \u043D\u0430\u0439\u043C", "\u0433\u0443\u0447\u0438\u043D \u0435\u0441", "\u0434\u04E9\u0447", "\u0434\u04E9\u0447\u0438\u043D \u043D\u044D\u0433", "\u0434\u04E9\u0447\u0438\u043D \u0445\u043E\u0451\u0440", "\u0434\u04E9\u0447\u0438\u043D \u0433\u0443\u0440\u0430\u0432", "\u0434\u04E9\u0447\u0438\u043D \u0434\u04E9\u0440\u04E9\u0432", "\u0434\u04E9\u0447\u0438\u043D \u0442\u0430\u0432", "\u0434\u04E9\u0447\u0438\u043D \u0437\u0443\u0440\u0433\u0430\u0430", "\u0434\u04E9\u0447\u0438\u043D \u0434\u043E\u043B\u043E\u043E", "\u0434\u04E9\u0447\u0438\u043D \u043D\u0430\u0439\u043C", "\u0434\u04E9\u0447\u0438\u043D \u0435\u0441", "\u0442\u0430\u0432\u044C", "\u0442\u0430\u0432\u0438\u043D \u043D\u044D\u0433", "\u0442\u0430\u0432\u0438\u043D \u0445\u043E\u0451\u0440", "\u0442\u0430\u0432\u0438\u043D \u0433\u0443\u0440\u0430\u0432", "\u0442\u0430\u0432\u0438\u043D \u0434\u04E9\u0440\u04E9\u0432", "\u0442\u0430\u0432\u0438\u043D \u0442\u0430\u0432", "\u0442\u0430\u0432\u0438\u043D \u0437\u0443\u0440\u0433\u0430\u0430", "\u0442\u0430\u0432\u0438\u043D \u0434\u043E\u043B\u043E\u043E", "\u0442\u0430\u0432\u0438\u043D \u043D\u0430\u0439\u043C", "\u0442\u0430\u0432\u0438\u043D \u0435\u0441", "\u0436\u0430\u0440", "\u0436\u0430\u0440\u0430\u043D \u043D\u044D\u0433", "\u0436\u0430\u0440\u0430\u043D \u0445\u043E\u0451\u0440", "\u0436\u0430\u0440\u0430\u043D \u0433\u0443\u0440\u0430\u0432", "\u0436\u0430\u0440\u0430\u043D \u0434\u04E9\u0440\u04E9\u0432", "\u0436\u0430\u0440\u0430\u043D \u0442\u0430\u0432", "\u0436\u0430\u0440\u0430\u043D \u0437\u0443\u0440\u0433\u0430\u0430", "\u0436\u0430\u0440\u0430\u043D \u0434\u043E\u043B\u043E\u043E", "\u0436\u0430\u0440\u0430\u043D \u043D\u0430\u0439\u043C", "\u0436\u0430\u0440\u0430\u043D \u0435\u0441", "\u0434\u0430\u043B", "\u0434\u0430\u043B\u0430\u043D \u043D\u044D\u0433", "\u0434\u0430\u043B\u0430\u043D \u0445\u043E\u0451\u0440", "\u0434\u0430\u043B\u0430\u043D \u0433\u0443\u0440\u0430\u0432", "\u0434\u0430\u043B\u0430\u043D \u0434\u04E9\u0440\u04E9\u0432", "\u0434\u0430\u043B\u0430\u043D \u0442\u0430\u0432", "\u0434\u0430\u043B\u0430\u043D \u0437\u0443\u0440\u0433\u0430\u0430", "\u0434\u0430\u043B\u0430\u043D \u0434\u043E\u043B\u043E\u043E", "\u0434\u0430\u043B\u0430\u043D \u043D\u0430\u0439\u043C", "\u0434\u0430\u043B\u0430\u043D \u0435\u0441", "\u043D\u0430\u044F", "\u043D\u0430\u044F\u043D \u043D\u044D\u0433", "\u043D\u0430\u044F\u043D \u0445\u043E\u0451\u0440", "\u043D\u0430\u044F\u043D \u0433\u0443\u0440\u0430\u0432", "\u043D\u0430\u044F\u043D \u0434\u04E9\u0440\u04E9\u0432", "\u043D\u0430\u044F\u043D \u0442\u0430\u0432", "\u043D\u0430\u044F\u043D \u0437\u0443\u0440\u0433\u0430\u0430", "\u043D\u0430\u044F\u043D \u0434\u043E\u043B\u043E\u043E", "\u043D\u0430\u044F\u043D \u043D\u0430\u0439\u043C", "\u043D\u0430\u044F\u043D \u0435\u0441", "\u0435\u0440", "\u0435\u0440\u044D\u043D \u043D\u044D\u0433", "\u0435\u0440\u044D\u043D \u0445\u043E\u0451\u0440", "\u0435\u0440\u044D\u043D \u0433\u0443\u0440\u0430\u0432", "\u0435\u0440\u044D\u043D \u0434\u04E9\u0440\u04E9\u0432", "\u0435\u0440\u044D\u043D \u0442\u0430\u0432", "\u0435\u0440\u044D\u043D \u0437\u0443\u0440\u0433\u0430\u0430", "\u0435\u0440\u044D\u043D \u0434\u043E\u043B\u043E\u043E", "\u0435\u0440\u044D\u043D \u043D\u0430\u0439\u043C", "\u0435\u0440\u044D\u043D \u0435\u0441", "\u0437\u0443\u0443"]
+  };
+  var hundreds = {
+    "en": [
+      "one hundred",
+      "two hundred",
+      "three hundred",
+      "four hundred",
+      "five hundred",
+      "six hundred",
+      "seven hundred",
+      "eight hundred",
+      "nine hundred"
+    ],
+    "ru": [
+      "\u0441\u0442\u043E",
+      "\u0434\u0432\u0435\u0441\u0442\u0438",
+      "\u0442\u0440\u0438\u0441\u0442\u0430",
+      "\u0447\u0435\u0442\u044B\u0440\u0435\u0441\u0442\u0430",
+      "\u043F\u044F\u0442\u044C\u0441\u043E\u0442",
+      "\u0448\u0435\u0441\u0442\u044C\u0441\u043E\u0442",
+      "\u0441\u0435\u043C\u044C\u0441\u043E\u0442",
+      "\u0432\u043E\u0441\u0435\u043C\u044C\u0441\u043E\u0442",
+      "\u0434\u0435\u0432\u044F\u0442\u044C\u0441\u043E\u0442"
+    ],
+    "es": [
+      "cien",
+      "doscientos",
+      "trescientos",
+      "cuatrocientos",
+      "quinientos",
+      "seiscientos",
+      "setecientos",
+      "ochocientos",
+      "novecientos"
+    ],
+    "pt-BR": [
+      "cem",
+      "duzentos",
+      "trezentos",
+      "quatrocentos",
+      "quinhentos",
+      "seiscentos",
+      "setecentos",
+      "oitocentos",
+      "novecentos"
+    ],
+    "hr": [
+      "sto",
+      "dvjesto",
+      "tristo",
+      "\u010Detiristo",
+      "petsto",
+      "\u0161eststo",
+      "sedamsto",
+      "osamsto",
+      "devetsto"
+    ],
+    "az": [
+      "bir y\xFCz",
+      "iki y\xFCz",
+      "\xFC\xE7 y\xFCz",
+      "d\xF6rd y\xFCz",
+      "be\u015F y\xFCz",
+      "alt\u0131 y\xFCz",
+      "yeddi y\xFCz",
+      "s\u0259kkiz y\xFCz",
+      "doqquz y\xFCz"
+    ],
+    "da": [
+      "hundrede",
+      "tohundrede",
+      "trehundrede",
+      "firehundrede",
+      "femhundrede",
+      "sekshundrede",
+      "syvhundrede",
+      "ottehundrede",
+      "nihundrede"
+    ],
+    "uk": [
+      "\u0441\u0442\u043E",
+      "\u0434\u0432\u0456\u0441\u0442\u0456",
+      "\u0442\u0440\u0438\u0441\u0442\u0430",
+      "\u0447\u043E\u0442\u0438\u0440\u0438\u0441\u0442\u0430",
+      "\u043F\u02BC\u044F\u0442\u0441\u043E\u0442",
+      "\u0448\u0456\u0441\u0442\u0441\u043E\u0442",
+      "\u0441\u0456\u043C\u0441\u043E\u0442",
+      "\u0432\u0456\u0441\u0456\u043C\u0441\u043E\u0442",
+      "\u0434\u0435\u0432\u02BC\u044F\u0442\u0441\u043E\u0442"
+    ],
+    "uz-Latn": [
+      "bir yuz",
+      "ikki yuz",
+      "uch yuz",
+      "to'rt yuz",
+      "besh yuz",
+      "olti yuz",
+      "yetti yuz",
+      "sakkiz yuz",
+      "to'qqiz yuz"
+    ],
+    "uz-Cyrl": [
+      "\u0431\u0438\u0440 \u044E\u0437",
+      "\u0438\u043A\u043A\u0438 \u044E\u0437",
+      "\u0443\u0447 \u044E\u0437",
+      "\u0442\u045E\u0440\u0442 \u044E\u0437",
+      "\u0431\u0435\u0448 \u044E\u0437",
+      "\u043E\u043B\u0442\u0438 \u044E\u0437",
+      "\u0435\u0442\u0442\u0438 \u044E\u0437",
+      "\u0441\u0430\u043A\u043A\u0438\u0437 \u044E\u0437",
+      "\u0442\u045E\u049B\u049B\u0438\u0437 \u044E\u0437"
+    ],
+    "mn": [
+      "\u043D\u044D\u0433 \u0437\u0443\u0443",
+      "\u0445\u043E\u0451\u0440 \u0437\u0443\u0443",
+      "\u0433\u0443\u0440\u0432\u0430\u043D \u0437\u0443\u0443",
+      "\u0434\u04E9\u0440\u0432\u04E9\u043D \u0437\u0443\u0443",
+      "\u0442\u0430\u0432\u0430\u043D \u0437\u0443\u0443",
+      "\u0437\u0443\u0440\u0433\u0430\u0430\u043D \u0437\u0443\u0443",
+      "\u0434\u043E\u043B\u043E\u043E\u043D \u0437\u0443\u0443",
+      "\u043D\u0430\u0439\u043C\u0430\u043D \u0437\u0443\u0443",
+      "\u0435\u0441\u04E9\u043D \u0437\u0443\u0443"
+    ]
+  };
+
+  // src/text-masking.js
+  var LINK_RE = /(?:https?:\/\/|file:\/\/\/|www\.)[^\s<>"'«»]+/giu;
+  var LINK_ONLY_RE = /^(?:https?:\/\/|file:\/\/\/|www\.)[^\s<>"'«»]+$/iu;
+  function maskLinks(text) {
+    return String(text).replace(LINK_RE, (value) => " ".repeat(value.length));
+  }
+  function isLinkOnly(text) {
+    return LINK_ONLY_RE.test(String(text).trim());
+  }
+
+  // src/cardinal-match.js
+  var aliases = {
+    ru: { \u043E\u0434\u043D\u0430: 1, \u043E\u0434\u043D\u043E: 1, \u0434\u0432\u0435: 2 },
+    uk: { \u043E\u0434\u043D\u0430: 1, \u043E\u0434\u043D\u0435: 1, \u0434\u0432\u0456: 2, \u0442\u0440\u044C\u043E\u0445: 3 },
+    es: { un: 1, una: 1, veinti\u00FAn: 21, veintiuna: 21 },
+    "pt-BR": { uma: 1, duas: 2 },
+    az: { y\u00FCz: 100 },
+    hr: { jedna: 1, jedno: 1, dvije: 2, dva: 2 },
+    da: { et: 1 },
+    mn: { \u0433\u0443\u0440\u0432\u0430\u043D: 3, \u0434\u04E9\u0440\u0432\u04E9\u043D: 4, \u0442\u0430\u0432\u0430\u043D: 5, \u0437\u0443\u0440\u0433\u0430\u0430\u043D: 6, \u0434\u043E\u043B\u043E\u043E\u043D: 7, \u043D\u0430\u0439\u043C\u0430\u043D: 8, \u0435\u0441\u04E9\u043D: 9 }
+  };
+  var dictionaries = /* @__PURE__ */ new Map();
+  var normalize = (text) => text.toLowerCase().replace(/[’ʻʼ‘]/gu, "'").replace(/[\s‐‑-]+/gu, " ");
+  function dictionary(locale) {
+    const language = locale === "es-AR" ? "es" : locale;
+    if (dictionaries.has(language)) return dictionaries.get(language);
+    const values = new Map((cardinalWords[language] ?? []).map((word, index) => [normalize(word), index]));
+    for (const [word, value] of Object.entries(aliases[language] ?? {})) values.set(word, value);
+    const join = language === "pt-BR" ? " e " : language === "da" ? " og " : " ";
+    for (const [index, hundred] of (hundreds[language] ?? []).entries()) {
+      const base = (index + 1) * 100;
+      values.set(normalize(hundred), base);
+      let prefix = hundred;
+      if (language === "es" && base === 100) prefix = "ciento";
+      if (language === "pt-BR" && base === 100) prefix = "cento";
+      if (language === "mn") prefix = hundred + "\u043D";
+      for (let rest = 1; rest < 100; rest++) {
+        const suffix = cardinalWords[language][rest];
+        values.set(normalize(prefix + join + suffix), base + rest);
+        if (language === "en") values.set(normalize(prefix + " and " + suffix), base + rest);
+        if (base === 100 && ["uz-Cyrl", "uz-Latn", "az"].includes(language)) {
+          values.set(normalize(hundred.split(" ").at(-1) + " " + suffix), base + rest);
+        }
+      }
+    }
+    dictionaries.set(language, values);
+    return values;
+  }
+  var scaleNames = {
+    en: ["thousand", "million"],
+    ru: ["\u0442\u044B\u0441\u044F\u0447\u0430 \u0442\u044B\u0441\u044F\u0447\u0438 \u0442\u044B\u0441\u044F\u0447 \u0442\u044B\u0441\u044F\u0447\u0443", "\u043C\u0438\u043B\u043B\u0438\u043E\u043D \u043C\u0438\u043B\u043B\u0438\u043E\u043D\u0430 \u043C\u0438\u043B\u043B\u0438\u043E\u043D\u043E\u0432"],
+    uk: ["\u0442\u0438\u0441\u044F\u0447\u0430 \u0442\u0438\u0441\u044F\u0447\u0456 \u0442\u0438\u0441\u044F\u0447 \u0442\u0438\u0441\u044F\u0447\u0443", "\u043C\u0456\u043B\u044C\u0439\u043E\u043D \u043C\u0456\u043B\u044C\u0439\u043E\u043D\u0438 \u043C\u0456\u043B\u044C\u0439\u043E\u043D\u0456\u0432"],
+    es: ["mil", "mill\xF3n millones"],
+    "pt-BR": ["mil", "milh\xE3o milh\xF5es"],
+    hr: ["tisu\u0107a tisu\u0107e tisu\u0107u", "milijun milijuna"],
+    da: ["tusind tusinde", "million millioner"],
+    az: ["min", "milyon"],
+    mn: ["\u043C\u044F\u043D\u0433\u0430 \u043C\u044F\u043D\u0433\u0430\u043D", "\u0441\u0430\u044F"],
+    "uz-Latn": ["ming", "million"],
+    "uz-Cyrl": ["\u043C\u0438\u043D\u0433", "\u043C\u0438\u043B\u043B\u0438\u043E\u043D"]
+  };
+  function spelledQuantities(text, locale) {
+    const values = dictionary(locale);
+    const tokens = [...maskLinks(text).matchAll(/[\p{L}\p{M}\d]+(?:['’ʻʼ‘][\p{L}\p{M}]+)*/gu)];
+    const counts = /* @__PURE__ */ new Map();
+    const scales = scaleNames[locale === "es-AR" ? "es" : locale] ?? [];
+    const parts = [];
+    for (let i = 0; i < tokens.length; i++) {
+      let value;
+      let end = i;
+      for (let j = i; j < Math.min(i + 8, tokens.length); j++) {
+        const phrase = text.slice(tokens[i].index, tokens[j].index + tokens[j][0].length);
+        if (j > i && !/^[\s‐‑-]+$/u.test(text.slice(tokens[j - 1].index + tokens[j - 1][0].length, tokens[j].index))) break;
+        const number = values.get(normalize(phrase));
+        if (number !== void 0) {
+          value = String(number);
+          end = j;
+        }
+      }
+      const scaleIndex = scales.findIndex((names) => names.split(" ").includes(normalize(tokens[i][0])));
+      if (value !== void 0 || scaleIndex >= 0) {
+        parts.push({
+          value: value === void 0 ? 1e3 ** (scaleIndex + 1) : Number(value),
+          scale: value === void 0,
+          start: tokens[i].index,
+          end: tokens[end].index + tokens[end][0].length
+        });
+      }
+      i = end;
+    }
+    const adjacent = (a, b) => a && b && /^[\s‐‑-]+$/u.test(text.slice(a.end, b.start));
+    for (let i = 0; i < parts.length; i++) {
+      let value = parts[i].value;
+      let lastScale = parts[i].scale ? value : Infinity;
+      if (!parts[i].scale && parts[i + 1]?.scale && adjacent(parts[i], parts[i + 1])) {
+        lastScale = parts[++i].value;
+        value *= lastScale;
+      }
+      while (lastScale < Infinity && !parts[i + 1]?.scale && adjacent(parts[i], parts[i + 1])) {
+        const tail = parts[++i].value;
+        if (parts[i + 1]?.scale && parts[i + 1].value < lastScale && adjacent(parts[i], parts[i + 1])) {
+          lastScale = parts[++i].value;
+          value += tail * lastScale;
+        } else {
+          value += tail;
+          break;
+        }
+      }
+      const key = String(value);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }
+  function unmatchedQuantities(tokens, oppositeCounts) {
+    return tokens.filter((token) => {
+      const count = oppositeCounts.get(token.normalized) ?? 0;
+      if (!count) return true;
+      oppositeCounts.set(token.normalized, count - 1);
+      return false;
+    });
+  }
+
   // src/domain.js
   var POOLS = Object.freeze([
     "Numbers",
@@ -657,7 +917,7 @@
     "es-AR": ["s", "es"],
     uk: ["\u0430", "\u044F", "\u0438", "\u0456", "\u0457", "\u0435", "\u043E", "\u0443", "\u044E", "\u0439", "\u044C", "\u0435\u0446\u044C", "\u0446\u044F", "\u0446\u044E", "\u0446\u0435\u043C", "\u0446\u0456\u0432", "\u0446\u044F\u043C", "\u0446\u044F\u043C\u0438", "\u0446\u044F\u0445", "\u043E\u044E", "\u0435\u044E", "\u043E\u043C", "\u0435\u043C", "\u0456\u0432", "\u0430\u043C", "\u044F\u043C", "\u0430\u0445", "\u044F\u0445", "\u0430\u043C\u0438", "\u044F\u043C\u0438", "\u043E\u0433\u043E", "\u043E\u043C\u0443", "\u0438\u043C", "\u0438\u0445", "\u0438\u043C\u0438", "\u0438\u0439", "\u0456\u0439", "\u043E\u0457", "\u0456\u0448\u0435", "\u0442\u0438", "\u0454", "\u044E\u0442\u044C"],
     uz: ["lar", "ning", "ga", "da", "dan", "ni", "larining", "larga", "larda", "lardan", "si", "i", "li", "siz", "ingiz", "imiz", "lari", "ingizga", "imizga", "ida", "idan"],
-    uzb: ["\u043B\u0430\u0440", "\u043D\u0438\u043D\u0433", "\u0433\u0430", "\u0434\u0430", "\u0434\u0430\u043D", "\u043D\u0438", "\u043B\u0430\u0440\u043D\u0438\u043D\u0433", "\u043B\u0430\u0440\u0433\u0430", "\u043B\u0430\u0440\u0434\u0430", "\u043B\u0430\u0440\u0434\u0430\u043D", "\u0441\u0438", "\u0438", "\u043B\u0438", "\u0441\u0438\u0437"]
+    uzb: ["\u043B\u0430\u0440", "\u043D\u0438\u043D\u0433", "\u0433\u0430", "\u0434\u0430", "\u0434\u0430\u043D", "\u043D\u0438", "\u043B\u0430\u0440\u043D\u0438\u043D\u0433", "\u043B\u0430\u0440\u0433\u0430", "\u043B\u0430\u0440\u0434\u0430", "\u043B\u0430\u0440\u0434\u0430\u043D", "\u0441\u0438", "\u0438", "\u043B\u0438", "\u0441\u0438\u0437", "\u0438\u043D\u0433\u0438\u0437", "\u0438\u043C\u0438\u0437", "\u0438\u043D\u0433\u0438\u0437\u0433\u0430", "\u0438\u043C\u0438\u0437\u0433\u0430", "\u0438\u0433\u0430", "\u0438\u0434\u0430", "\u0438\u0434\u0430\u043D", "\u043D\u0433\u0438\u0437", "\u043D\u0433\u0438\u0437\u0433\u0430"]
   });
   var LOWERCASE_PHRASE = /^[\p{Ll}]+(?:[ \u00a0-][\p{Ll}]+){0,3}$/u;
   var ROOT_PHRASE = /^[\p{L}]+(?:[ \u00a0-][\p{L}]+){0,3}$/u;
@@ -698,6 +958,36 @@
     if (!root || !SUFFIXES[language] || !(uzbek ? UZBEK_ROOT_PHRASE : ROOT_PHRASE).test(root) || root.split(/[ \u00a0-]/u).at(-1).length < 3) return null;
     const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[ \u00a0]+/g, "\\s+").replace(uzbek ? /['’ʻʼ‘]/gu : /\uFFFF/gu, "['\u2019\u02BB\u02BC\u2018]");
     const suffixes = [...SUFFIXES[language]].sort((a, b) => b.length - a.length).join("|");
+    if (uzbek && /(?:моқ|moq)$/iu.test(term) && !/\s/u.test(term) && (root === term || term.slice(0, -3) === root)) {
+      const stem = root === term ? escaped.slice(0, -3) : escaped;
+      const ending = language === "uzb" ? "\u043C\u043E\u049B|\u0438\u043D\u0433|\u0438\u0448(?:\u0438\u043D\u0433\u0438\u0437)?|\u0438\u043D\u0433\u0438\u0437|\u0430\u0434\u0438|\u0438\u043B\u0434\u0438" : "moq|ing|ish(?:ingiz)?|ingiz|adi|ildi";
+      return new RegExp("(?<![\\p{L}\\p{N}])" + stem + "(?:" + ending + ")(?![\\p{L}\\p{N}])", matchCase ? "gu" : "giu");
+    }
+    if (["es", "es-AR"].includes(language) && (/^(?:autoconfirmar|clicar|finalizar|apostar|entrar|jugar|actualizar|anotar|girar|pulsar|retirar|anclar)$/iu.test(term) || /^[\p{L}]+(?:ar|er|ir)$/iu.test(term) && root.toLowerCase() === term.slice(0, -2).toLowerCase()) && (root === term || root.toLowerCase() === term.slice(0, -2).toLowerCase())) {
+      const stem = term.slice(0, -2);
+      const conjugation = term.slice(-2).toLowerCase();
+      const endings = {
+        ar: "ar|o|as|\xE1s|a|amos|\xE1is|an|\xE1|ad|ando|ad[oa]s?|\xE9|aste|\xF3|aron|aba[ns]?|aban",
+        er: "er|o|es|\xE9s|e|emos|\xE9is|en|ed|iendo|id[oa]s?|\xED|iste|i\xF3|ieron|\xEDa[ns]?",
+        ir: "ir|o|es|\xEDs|e|imos|en|id|iendo|id[oa]s?|\xED|iste|i\xF3|ieron|\xEDa[ns]?"
+      };
+      const regular = stem + "(?:" + endings[conjugation] + "|" + conjugation + "(?:\xE9|\xE1s|\xE1|emos|\xE1n|\xEDa[ns]?))";
+      const irregular = /^apostar$/iu.test(term) ? "|apuest(?:o|as|a|an|e|en)" : /^jugar$/iu.test(term) ? "|jueg(?:o|as|a|an)|juegu(?:e|en)" : "";
+      return new RegExp("(?<![\\p{L}\\p{N}])(?:" + regular + irregular + ")(?![\\p{L}\\p{N}])", matchCase ? "gu" : "giu");
+    }
+    if (["es", "es-AR"].includes(language) && root !== term) {
+      const stems = root.split(/\s+/u);
+      const lemmas = term.split(/\s+/u);
+      if (stems.length === lemmas.length && stems.every((stem, i) => lemmas[i].startsWith(stem))) {
+        const words = stems.map((stem, i) => {
+          if (stem === lemmas[i]) return stem.length < 3 ? stem : stem + "(?:s|es)?";
+          const ending = lemmas[i].slice(stem.length);
+          if (/^[oa]s?$/.test(ending)) return stem + "(?:o|a|os|as)?";
+          return stem + "(?:" + ending + "(?:s|es)?)?";
+        });
+        return new RegExp("(?<![\\p{L}\\p{N}])" + words.join("\\s+") + "(?![\\p{L}\\p{N}])", matchCase ? "gu" : "giu");
+      }
+    }
     if (uzbek && /[ \u00a0-]/u.test(root)) {
       const roots = root.split(/([ \u00a0-]+)/u);
       const terms = term.split(/([ \u00a0-]+)/u);
@@ -721,6 +1011,7 @@
       if (words.length === terms.length) {
         const pieces = words.map((word) => {
           const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (["es", "es-AR"].includes(language) && word.length >= 5 && /[aeiou]s$/iu.test(word)) return escapedWord.slice(0, -1) + "s?";
           if (word.length < 4 || /s$/iu.test(word)) return escapedWord;
           if (["es", "es-AR"].includes(language) && /ión$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -3)}iones`;
           if (language === "pt-BR" && /ção$/u.test(word)) return `${escapedWord}|${escapedWord.slice(0, -2)}\xF5es`;
@@ -759,16 +1050,6 @@
     const maxSuffixes = ["az", "mn", "uz", "uzb"].includes(language) ? 3 : 1;
     const continuation = root === term ? `(?:${suffixes}){0,${maxSuffixes}}` : `(?:${suffixes}){1,${maxSuffixes}}`;
     return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}${continuation}(?![\\p{L}\\p{N}])`, matchCase ? "gu" : "giu");
-  }
-
-  // src/text-masking.js
-  var LINK_RE = /(?:https?:\/\/|file:\/\/\/|www\.)[^\s<>"'«»]+/giu;
-  var LINK_ONLY_RE = /^(?:https?:\/\/|file:\/\/\/|www\.)[^\s<>"'«»]+$/iu;
-  function maskLinks(text) {
-    return String(text).replace(LINK_RE, (value) => " ".repeat(value.length));
-  }
-  function isLinkOnly(text) {
-    return LINK_ONLY_RE.test(String(text).trim());
   }
 
   // src/glossary.js
@@ -906,7 +1187,7 @@
   }
   var ACCEPTED_VARIANTS = Object.freeze({
     31: { "pt-BR": ["aplicativo", "aplicativos"] },
-    50: { uzb: ["\u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437", "\u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437\u0433\u0430"] },
+    50: { uzb: ["\u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437", "\u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437\u0433\u0430", "\u04B3\u0438\u0441\u043E\u0431"] },
     86: { uzb: ["\u0431\u043E\u043D\u0443\u0441\u0438\u043D\u0433\u0438\u0437", "\u0431\u043E\u043D\u0443\u0441\u043B\u0430\u0440", "\u0431\u043E\u043D\u0443\u0441\u043B\u0430\u0440\u043D\u0438"] },
     87: { uzb: ["\u0411\u043E\u043D\u0443\u0441 \u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437", "\u0411\u043E\u043D\u0443\u0441 \u0431\u0430\u043B\u0430\u043D\u0441\u0438\u043D\u0433\u0438\u0437\u0433\u0430"] },
     110: { az: ["klikl\u0259yin"], uz: ["bosing", "bosgan"], uzb: ["\u0431\u043E\u0441\u0438\u043D\u0433", "\u0431\u043E\u0441\u0433\u0430\u043D"] },
@@ -918,7 +1199,7 @@
     431: { es: ["slots"], "pt-BR": ["jogos de ca\xE7a-n\xEDqueis"] },
     441: { es: ["giro", "giros"], "pt-BR": ["giro", "giros"] },
     487: { az: ["tranzaksiya"], uk: ["\u0442\u0440\u0430\u043D\u0437\u0430\u043A\u0446\u0456\u0457"], "pt-BR": ["transa\xE7\xF5es"] },
-    521: { uk: ["\u0432\u0456\u0434\u0456\u0433\u0440\u0430\u0442\u0438"], es: ["apuestas", "apuesta"], "pt-BR": ["apostar", "aposta"] },
+    521: { uzb: ["\u0441\u0442\u0430\u0432\u043A\u0430 \u049B\u045E\u0439\u0438\u0448", "\u0433\u0430\u0440\u043E\u0432 \u0442\u0438\u043A\u0438\u0448"], uk: ["\u0432\u0456\u0434\u0456\u0433\u0440\u0430\u0442\u0438"], es: ["apuestas", "apuesta"], "pt-BR": ["apostar", "aposta"] },
     525: { "pt-BR": ["site", "sites"], es: ["sitios web"] },
     536: { "pt-BR": ["ganhos"], uzb: ["\u044E\u0442\u0443\u049B\u043B\u0430\u0440", "\u044E\u0442\u0443\u049B\u043B\u0430\u0440\u043D\u0438"] },
     518: { uz: ["bekor qilinadi", "bekor qilinishi"], uzb: ["\u0431\u0435\u043A\u043E\u0440 \u049B\u0438\u043B\u0438\u043D\u0430\u0434\u0438", "\u0431\u0435\u043A\u043E\u0440 \u049B\u0438\u043B\u0438\u043D\u0438\u0448\u0438"] },
@@ -927,11 +1208,11 @@
     269: { uz: ["joy"] },
     498: { uz: ["qayta qozonish sharti"] },
     538: { uz: ["mablag'larni yechib olsangiz"] },
-    199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"] },
+    199: { "es-AR": ["Apuesta Gratis"], az: ["fribet"], uzb: ["\u0444\u0440\u0438\u0431\u0435\u0442"] },
     356: { "es-AR": ["puesto"] },
     376: { "es-AR": ["pozo de premios"] },
     425: { "es-AR": ["liquidarse"] },
-    445: { "es-AR": ["importe"] },
+    445: { "es-AR": ["importe"], uzb: ["\u0441\u0442\u0430\u0432\u043A\u0430"] },
     496: { az: ["m\u0259rc \xFC\xE7\xFCn istifad\u0259 edilm\u0259lidir"], uz: ["qayta qozonilishi kerak"] }
   });
   var DEFAULT_TERMS_BY_ID = new Map(GLOSSARY_DEFAULTS2.map((row) => [row.id, row.terms]));
@@ -987,11 +1268,21 @@
       const irregular = [...target.matchAll(new RegExp(form.source, matchCase ? "gu" : "giu"))][0];
       if (irregular) return irregular;
     }
-    const alternatives = entry.targetTerm.split(/\s*\/\s*/u);
+    const alternatives = entry.targetTerm.split(/\s*[\/|]\s*/u);
     const terms = alternatives.length > 1 && alternatives.every((part) => /^[\p{L} ]{3,}$/u.test(part)) ? alternatives : [entry.targetTerm];
     const exact = terms.map((term) => [...target.matchAll(phrasePattern(term, matchCase))][0]).find(Boolean);
     if (exact) return exact;
+    if (terms.length > 1) {
+      for (const term of terms) {
+        const match = glossaryRootPattern(deriveGlossaryRoot(term, language), term, language, matchCase)?.exec(target);
+        if (match) return match;
+      }
+    }
     const root = entry.targetRoot === void 0 ? deriveGlossaryRoot(entry.targetTerm, language) : entry.targetRoot;
+    if (root && root !== entry.targetTerm) {
+      const literalRoot = phrasePattern(root, matchCase).exec(target);
+      if (literalRoot) return literalRoot;
+    }
     const pattern = glossaryRootPattern(root, entry.targetTerm, language, matchCase);
     return pattern ? [...target.matchAll(pattern)][0] : null;
   }
@@ -1009,6 +1300,8 @@
       if (entry.id === 226 && /^[- ]time\b/iu.test(after)) return false;
       if (entry.id === 67 && /\b(?:can|could|to|will|may|you)\s+$/iu.test(before)) return false;
     }
+    if (["uz", "uzb"].includes(targetLanguage2) && [67, 521].includes(entry.id) && /\b(?:your|my|our|their|his|her|this|that|each|a|an|the|of)\s+$/iu.test(before)) return false;
+    if (entry.sourceTerm?.toLowerCase() === "header" && /^\s*header\s*(?::|$)/iu.test(source)) return false;
     if (entry.sourceTerm?.toLocaleLowerCase() === "account" && /\b(?:take|takes|taking|taken|took)\s+into\s+$/iu.test(before)) return false;
     if (entry.id === 285 && /^\s+of\b/iu.test(after)) return false;
     if (entry.id === 641 && targetLanguage2 === "uk") return false;
@@ -1234,11 +1527,15 @@
     }
     return compactThousands ? String(Number(normalized2) * 1e3) : normalized2;
   }
+  var MEASUREMENT_UNIT = /(?<=\d)(?:kg|mg|g|km|cm|mm|ml|кг|мг|г|км|см|мм|мл)(?![\p{L}\p{N}])/giu;
   function numberTokens(text, profile) {
     const masked = maskLinks(text).replace(/(?<!\d)\d{1,2}\.\s*\d{1,2}\.\s*\d{2,4}\.?/gu, (token) => " ".repeat(token.length)).replace(
       /(?<!\d)\d{1,2}\.\s+(?:siječnja|veljače|ožujka|travnja|svibnja|lipnja|srpnja|kolovoza|rujna|listopada|studenoga|prosinca)\s+\d{4}\.?/giu,
       (token) => " ".repeat(token.length)
-    ).replace(TEMPORAL_TOKEN_RE, (token) => " ".repeat(token.length)).replace(
+    ).replace(MEASUREMENT_UNIT, (unit) => " ".repeat(unit.length)).replace(TEMPORAL_TOKEN_RE, (token) => {
+      const day = /^(\d{1,2})(?:st|nd|rd|th)?\s+/iu.exec(token);
+      return day && !/\d{4}/u.test(token) && !/minutes?/iu.test(token) ? day[1] + " ".repeat(token.length - day[1].length) : " ".repeat(token.length);
+    }).replace(
       /(?:GMT|UTC|MSK|МСК)\s*[+\-−]\s*\d{1,2}(?::?\d{2})?/giu,
       (token) => " ".repeat(token.length)
     ).replace(SCORE_RE, (token) => " ".repeat(token.length)).replace(/(\d+)(st|nd|rd|th)\b/giu, (_, digits, suffix) => digits + " ".repeat(suffix.length)).replace(/(\d+)(\.(?:er|°)|°)/giu, (_, digits, suffix) => digits + " ".repeat(suffix.length));
@@ -1344,13 +1641,6 @@
     }
     sourceTokens = sourceTokens.filter((token) => !token.currency);
     targetTokens = targetTokens.filter((token) => !token.currency);
-    if (sourceProfile.locale === "ru" && targetProfile.locale === "uk" && /(?<![\p{L}])трьох\s+днів(?![\p{L}])/iu.test(target)) {
-      const sourceThreeDay = source.match(/(?<![\p{L}\p{N}])3\s+дн(?:я|ей)(?![\p{L}])/iu);
-      if (sourceThreeDay) {
-        const sourceIndex = sourceTokens.findIndex((token) => token.normalized === "3" && token.index >= sourceThreeDay.index && token.index < sourceThreeDay.index + sourceThreeDay[0].length);
-        if (sourceIndex >= 0) sourceTokens.splice(sourceIndex, 1);
-      }
-    }
     if (!compareCount && sourceTokens.length !== targetTokens.length) return [];
     const remaining = /* @__PURE__ */ new Map();
     for (const token of targetTokens) {
@@ -1358,27 +1648,23 @@
       bucket.push(token);
       remaining.set(token.normalized, bucket);
     }
-    let sourceToken;
+    const missing = [];
     for (const token of sourceTokens) {
       const bucket = remaining.get(token.normalized);
       if (bucket?.length) bucket.pop();
-      else {
-        sourceToken = token;
-        break;
-      }
+      else missing.push(token);
     }
-    const targetToken = [...remaining.values()].find((bucket) => bucket.length)?.[0];
+    const extra = [...remaining.values()].flat();
+    const [sourceToken] = missing.length ? unmatchedQuantities(missing, spelledQuantities(target, targetProfile.locale)) : [];
+    const [targetToken] = extra.length ? unmatchedQuantities(extra, spelledQuantities(source, sourceProfile.locale)) : [];
     if (!sourceToken && !targetToken) return [];
-    sourceToken ??= sourceTokens[0];
     return [createIssue({ error_type: "NUMBER_MISMATCH", pool: "Numbers", severity: "Major", location_in_source: sourceToken ? location2(sourceToken.index, sourceToken.index + sourceToken.raw.length) : location2(0, 0), location_in_target: targetToken ? location2(targetToken.index, targetToken.index + targetToken.raw.length) : location2(0, 0), explanation: "Numeric values outside dates and times differ between source and target." })];
   }
   function compareAttachedNumberWords(source, target) {
     ATTACHED_NUMBER_WORD_RE.lastIndex = 0;
-    const targetMatch = ATTACHED_NUMBER_WORD_RE.exec(target);
+    const sourceTokens = new Set([...source.matchAll(ATTACHED_NUMBER_WORD_RE)].map((match) => match[0].toLowerCase()));
+    const targetMatch = [...target.matchAll(ATTACHED_NUMBER_WORD_RE)].find((match) => !match[0].match(MEASUREMENT_UNIT) && !sourceTokens.has(match[0].toLowerCase()));
     if (!targetMatch) return [];
-    ATTACHED_NUMBER_WORD_RE.lastIndex = 0;
-    const sourceTokens = [...source.matchAll(ATTACHED_NUMBER_WORD_RE)].map((match) => match[0].toLowerCase());
-    if (sourceTokens.includes(targetMatch[0].toLowerCase())) return [];
     return [createIssue({
       error_type: "NUMBER_WORD_JOINED",
       pool: "Numbers",
